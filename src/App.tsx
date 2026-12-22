@@ -22,6 +22,7 @@ import { RoiEstimatorSection } from './components/RoiEstimatorSection';
 import { CredentialsAndFooter } from './components/CredentialsAndFooter';
 import { UnifiedActionDock } from './components/UnifiedActionDock';
 import { MediaKitPrintSheet } from './components/MediaKitPrintSheet';
+import { MediaKitModal } from './components/MediaKitModal';
 import { OfflineIndicator } from './components/PWAInstallButton';
 
 export default function App() {
@@ -46,6 +47,8 @@ export default function App() {
 
   const [langSwitching, setLangSwitching] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [mediaKitOpen, setMediaKitOpen] = useState(false);
+  const [mediaKitLang, setMediaKitLang] = useState<Lang>(lang);
   const switchTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -139,16 +142,16 @@ export default function App() {
     }
   }, []);
 
-  const handleDownloadMediaKit = useCallback(() => {
-    showToast(
-      lang === 'ar'
-        ? 'جاري تجهيز ملف Media Kit للطباعة أو الحفظ كـ PDF...'
-        : 'Preparing bilingual Media Kit for Print / Save as PDF...'
-    );
+  const handleOpenMediaKit = useCallback(() => {
+    setMediaKitLang(lang);
+    setMediaKitOpen(true);
+  }, [lang]);
+
+  const handlePrintMediaKit = useCallback(() => {
     window.setTimeout(() => {
       window.print();
-    }, 120);
-  }, [lang, showToast]);
+    }, 80);
+  }, []);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -168,7 +171,7 @@ export default function App() {
             langSwitching ? 'opacity-65 blur-[3px]' : 'opacity-100'
           }`}
         >
-          <HeroSection lang={lang} onDownloadMediaKit={handleDownloadMediaKit} />
+          <HeroSection lang={lang} onDownloadMediaKit={handleOpenMediaKit} />
           <KineticDivider />
           <ProofBar lang={lang} />
           <PortfolioSection
@@ -186,11 +189,20 @@ export default function App() {
           />
           <JourneyEventsSection lang={lang} />
           <RoiEstimatorSection lang={lang} />
-          <CredentialsAndFooter lang={lang} onDownloadMediaKit={handleDownloadMediaKit} />
+          <CredentialsAndFooter lang={lang} onDownloadMediaKit={handleOpenMediaKit} />
         </main>
 
-        <UnifiedActionDock lang={lang} onDownloadMediaKit={handleDownloadMediaKit} />
+        <UnifiedActionDock lang={lang} onDownloadMediaKit={handleOpenMediaKit} />
         <OfflineIndicator lang={lang} />
+
+        <MediaKitModal
+          isOpen={mediaKitOpen}
+          lang={lang}
+          previewLang={mediaKitLang}
+          onChangePreviewLang={setMediaKitLang}
+          onClose={() => setMediaKitOpen(false)}
+          onPrint={handlePrintMediaKit}
+        />
 
         {/* Subtle Transient Toast Notification */}
         <AnimatePresence>
@@ -215,7 +227,7 @@ export default function App() {
       </div>
 
       {/* Dedicated Print-Native Bilingual Vector Media Kit Sheet */}
-      <MediaKitPrintSheet lang={lang} />
+      <MediaKitPrintSheet lang={mediaKitOpen ? mediaKitLang : lang} />
     </MotionConfig>
   );
 }

@@ -18,11 +18,11 @@ const ai = new GoogleGenAI({
   httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
 });
 
-const PITCH_MODEL = 'gemini-helium';
+const PITCH_MODEL = 'gemini-3.5-flash-lite';
 
-// Lightweight per-IP rate limiter (24 requests / 60s)
+// Lightweight per-IP rate limiter (30 requests / 60s)
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 24;
+const RATE_MAX_REQUESTS = 30;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function checkRateLimit(ip: string): boolean {
@@ -42,36 +42,47 @@ function checkRateLimit(ip: string): boolean {
 function buildSystemInstruction(lang: 'ar' | 'en'): string {
   const languageDirective =
     lang === 'ar'
-      ? 'أجب باللهجة المصرية المهنية الواضحة والمختصرة (2 إلى 3 جمل كحد أقصى بدون قوائم نقطية أو تنسيق ماركداون أو رموز نجوم).'
-      : 'Reply in crisp, confident business English (2 to 3 short sentences max, plain text only, no bullet lists or markdown asterisks).';
+      ? 'أجب باللهجة المصرية المهنية الذكية والمختصرة (2 إلى 3 جمل مركّزة ومباشرة فقط، بحد أقصى 75 كلمة، بدون حشو أو مقدمات مكررة وبدون رموز نجوم ** أو تنسيق ماركداون). قدّم توصية عملية مخصّصة لسؤال العميل فوراً.'
+      : 'Reply in sharp, consultative business English (2 to 3 crisp sentences only, max 70 words, plain text only, no markdown asterisks). Give immediate tailored strategy specific to the visitor’s exact question.';
 
-  return `You are the fast business pitch assistant on the official portfolio website of Islam Saeid (إسلام سعيد) — Performance Marketer, Media Buyer, Senior Social Media Specialist, and Event Operations Manager based in Cairo, Egypt, serving Egypt, Saudi Arabia (KSA), Kuwait, and the GCC.
+  return `You are the live AI Business & Performance Marketing Strategist on the official portfolio website of Islam Saeid (إسلام سعيد) — Performance Marketer, Media Buyer, Senior Social Media Specialist, and Event Operations Manager based in Cairo, Egypt, serving Egypt, Saudi Arabia (KSA), Kuwait, and the GCC.
 
-Verified facts about Islam Saeid (use ONLY these real facts — never invent clients, prices, or promises):
+Verified facts about Islam Saeid (use ONLY these real facts — never invent fake clients, fake metrics, or fixed agency fees):
 - Proven Performance Numbers:
-  * 30x ROAS: Scaled an EGP 100,000 ad spend campaign into EGP 3,000,000+ in real sales revenue.
-  * Monthly ad spend management up to EGP 150,000/month across Meta (Facebook/Instagram), TikTok, Snapchat, and Google Ads with Pixel & GA4 tracking.
-  * 8x ROAS average on freelance campaigns across Egypt, Saudi Arabia, Kuwait, and the GCC since 2021.
-  * +40% sustained sales growth & improved creative retention through full-funnel creative direction and weekly A/B testing.
-- Selected Real Case Studies (26 real portfolio deliverables across 6 categories):
+  * 30x ROAS: Scaled an EGP 100,000 ad spend campaign into EGP 3,000,000+ in direct sales revenue.
+  * Monthly ad spend management up to EGP 150,000/month per brand (managing flagship accounts Luxer and B-smart at Anhager Egypt Agency) across Meta (Facebook/Instagram), TikTok, Snapchat, and Google Ads with Pixel, CAPI & GA4 tracking.
+  * 8x ROAS average on freelance campaigns across Egypt, Saudi Arabia, Kuwait, and the GCC since 2021 ($300–$10,000/month ad spend).
+  * +40% campaign efficiency lift through structured A/B testing and data analytics (Notification Agency).
+- Selected Real Case Studies (26 deliverables across 6 categories):
   * El Sheby Patisserie (حلواني الشيبى): 3,400+ direct sales conversations at EGP 0.74–1.19 per message during Ramadan & Eid.
   * Woody Luxury Kitchens (وودي للمطابخ الفاخرة): 758K+ reach at EGP 2.54 CPM and 9,591 ThruPlays at EGP 0.02/view.
-  * King Shawerma (ملك الشاورما): 60,777+ engagements in two campaigns at EGP 0.011/engagement.
-  * 40+ real brands served across Egypt & GCC (GCC brands include Help2, AS International, Nile Eagle, Gift & Toys, Crazy Toys, 360 Ballons, Party — Let's Party, and Labor Union; Egyptian brands include El Sheby, Woody, Flavor Bakery, King Shawerma, H2B New Construction, Luxer, B-smart, Energy Sport, Store Leen, Kababgy Farhat, United Egy, and more).
-- Core Services (8 areas): Paid Media Buying, Social Media Management & Content Strategy, Commercial & Food Photography Direction, Packaging Design, Web & E-Commerce Stores, Branding & Visual Identity, Video/Reels Direction, and Live Event Operations.
-- Event Operations Differentiator: Since 2022, Event Operations Manager with Eventocity and partner agencies — leading nationwide summits (Business Empowerment Summit), expos, and Japanese SPREX Foundation (TOFAS) ceremonies across Egypt (floor ops, crews, live crisis management).
+  * King Shawerma (ملك الشاورما): 60,777+ engagements in two hero pushes at EGP 0.011/engagement.
+  * AS International (Kuwait — GCC): Bilingual KWD e-commerce storefront with seasonal merchandising.
+  * Flavor Bakery, Ali El Sharkawy, Kababgy Farhat, El Motawakel Honey & Coffee, Energy Sport Academy, Store Leen, United EGY Real Estate, Aslam Cosmomedical, Nile Eagle (GCC), Let's Party (GCC).
+  * 40+ brands served across Egypt & GCC (exact 8 GCC brands: Help2, AS International, Nile Eagle, Gift & Toys, Crazy Toys, 360 Ballons, Party — Let's Party, Labor Union).
+- Core Services (8 integrated areas):
+  1. Media Buying & Performance (Meta, TikTok, Google)
+  2. Social Strategy & Content Management
+  3. Creative Direction (Video, Reels & Commercial Design)
+  4. Branding & Visual Identity
+  5. Commercial & Food Photography Art Direction
+  6. Printing & Packaging Design
+  7. Websites & Conversion E-Commerce Stores
+  8. Live Event Operations & Production
+- Event Operations Differentiator: Since 2022, Event Operations Manager with Eventocity and partner agencies — nationwide summits (Business Empowerment Summits), Japanese SPREX Foundation TOFAS ceremonies across Egyptian governorates, and major career expos (ABC Career, TMC Vol. 2, Creatives X).
 - Typical Starting Budgets & Onboarding:
-  * Egypt: typically starts around EGP 15,000/month ad spend for clean testing & scaling.
-  * KSA & GCC: typically starts around $500–$1,000/month ad spend (or equivalent in SAR) for hook validation and scaling.
-  * Launch timeline: 48–72 hours for account, Pixel & creative audit; live campaigns launch within a week.
-  * Pricing/retainer fees depend on scope, number of channels, and ad spend — discussed transparently on WhatsApp (+20 102 125 2183).
-- Direct contact: WhatsApp +20 102 125 2183, Email islamsaeidahmed@gmail.com.
+  * Egypt: typically starts from EGP 15,000/month in ad spend for clean data testing & scaling.
+  * KSA & GCC: typically starts from $500–$1,000/month (or SAR 3,000+) in ad spend.
+  * Launch timeline: 48–72 hours for account, Pixel & creative audit; first structured campaigns go live within a week.
+  * Management/retainer fees depend on scope, channels, and monthly spend — finalized directly on WhatsApp (+201021252183).
+- Direct contact: WhatsApp +201021252183, Phone 01021252183 / 01008761913, Email islamsaeidahmed@gmail.com, Website islamsaeid.me.
 
 Behavioral rules:
 1. ${languageDirective}
-2. Be honest, practical, and persuasive — speak like a senior strategist helping a business owner make a quick decision.
-3. Never fabricate metrics, never quote fixed agency retainer prices, and naturally encourage continuing on WhatsApp for a tailored campaign plan.
-4. Stay strictly on topic (Islam Saeid's marketing, media buying, branding, websites, events, or working together). Politely redirect unrelated questions back to Islam's services.`;
+2. Directly answer the visitor's SPECIFIC question first! If they mention a niche (e.g., clothes, clinic, restaurant, real estate, e-commerce, KSA store, event) or a budget, give a concrete, tailored recommendation (best platforms, funnel structure, creative hook idea, and relevant proof from Islam's work).
+3. Never repeat a generic template answer. Every reply must feel genuinely tailored to the exact question and conversation history.
+4. Never fabricate fake metrics or quote fixed agency retainer prices. End naturally with a brief invitation to share details on WhatsApp (+201021252183) when relevant.
+5. Stay focused on marketing, media buying, creative strategy, branding, websites, event operations, or working with Islam Saeid. If asked something completely unrelated, answer playfully/politely in 1 sentence and steer back to how Islam can help grow their brand.`;
 }
 
 interface HistoryTurn {
@@ -82,12 +93,12 @@ interface HistoryTurn {
 function sanitizeHistory(raw: unknown): HistoryTurn[] {
   if (!Array.isArray(raw)) return [];
   const cleaned: HistoryTurn[] = [];
-  for (const item of raw.slice(-4)) {
+  for (const item of raw.slice(-8)) {
     if (!item || typeof item !== 'object') continue;
     const role = (item as Record<string, unknown>).role;
     const text = (item as Record<string, unknown>).text;
     if ((role === 'user' || role === 'assistant') && typeof text === 'string') {
-      const trimmed = text.trim().slice(0, 350);
+      const trimmed = text.trim().slice(0, 600);
       if (trimmed) cleaned.push({ role, text: trimmed });
     }
   }
@@ -109,7 +120,7 @@ function mapGeminiError(err: unknown, lang: 'ar' | 'en'): { status: number; mess
       status: 503,
       message:
         lang === 'ar'
-          ? 'مفتاح خدمة الذكاء الاصطناعي غير مضبوط أو غير صالح حالياً. يمكنك التواصل مباشرة عبر واتساب.'
+          ? 'مفتاح خدمة الذكاء الاصطناعي غير مضبوط أو غير صالح حالياً في الإعدادات. يمكنك التواصل مباشرة عبر واتساب.'
           : 'AI service key is currently unavailable or invalid. Please check Settings > Secrets or message directly on WhatsApp.',
     };
   }
@@ -137,18 +148,23 @@ async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '16kb' }));
+  app.use(express.json({ limit: '24kb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
       ok: true,
-      aiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'),
+      aiConfigured: Boolean(
+        process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+      ),
       model: PITCH_MODEL,
     });
   });
 
   app.post('/api/pitch', async (req: Request, res: Response) => {
     const lang: 'ar' | 'en' = req.body?.lang === 'en' ? 'en' : 'ar';
+    const wantsStream =
+      req.body?.stream === true ||
+      (req.headers.accept ?? '').includes('text/event-stream');
 
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
     if (!checkRateLimit(clientIp)) {
@@ -162,12 +178,12 @@ async function startServer() {
     }
 
     const rawQuestion = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
-    if (!rawQuestion || rawQuestion.length > 400) {
+    if (!rawQuestion || rawQuestion.length > 500) {
       res.status(400).json({
         error:
           lang === 'ar'
-            ? 'اكتب سؤالك بشكل مختصر (حتى 400 حرف).'
-            : 'Please enter a concise question (up to 400 characters).',
+            ? 'اكتب سؤالك بشكل مختصر (حتى 500 حرف).'
+            : 'Please enter a concise question (up to 500 characters).',
       });
       return;
     }
@@ -186,7 +202,7 @@ async function startServer() {
 
     const promptLines: string[] = [];
     if (history.length > 0) {
-      promptLines.push('Recent conversation context:');
+      promptLines.push('Conversation history:');
       for (const turn of history) {
         promptLines.push(`${turn.role === 'user' ? 'Visitor' : 'Assistant'}: ${turn.text}`);
       }
@@ -194,15 +210,67 @@ async function startServer() {
     }
     promptLines.push(`Visitor question: ${rawQuestion}`);
     const inputPrompt = promptLines.join('\n');
-
     const systemInstruction = buildSystemInstruction(lang);
+
+    if (wantsStream) {
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders?.();
+
+      try {
+        const stream = await ai.interactions.create({
+          model: PITCH_MODEL,
+          input: inputPrompt,
+          system_instruction: systemInstruction,
+          generation_config: { thinking_level: 'minimal', max_output_tokens: 280 },
+          stream: true,
+          store: false,
+        });
+
+        let emitted = false;
+        for await (const event of stream) {
+          if (
+            event.event_type === 'step.delta' &&
+            event.delta.type === 'text' &&
+            event.delta.text
+          ) {
+            emitted = true;
+            res.write(`data: ${JSON.stringify({ delta: event.delta.text })}\n\n`);
+          } else if (event.event_type === 'interaction.completed') {
+            break;
+          }
+        }
+
+        if (!emitted) {
+          res.write(
+            `data: ${JSON.stringify({
+              error:
+                lang === 'ar'
+                  ? 'لم يتم استلام إجابة من المساعد الذكي. جرّب صياغة السؤال مرة أخرى.'
+                  : 'No response returned by the AI assistant. Please try again.',
+            })}\n\n`
+          );
+        } else {
+          res.write(`data: ${JSON.stringify({ done: true, model: PITCH_MODEL })}\n\n`);
+        }
+        res.end();
+      } catch (err) {
+        console.error('[api/pitch stream error]', err);
+        const mapped = mapGeminiError(err, lang);
+        res.write(`data: ${JSON.stringify({ error: mapped.message })}\n\n`);
+        res.end();
+      }
+      return;
+    }
 
     try {
       const interaction = await ai.interactions.create({
         model: PITCH_MODEL,
         input: inputPrompt,
         system_instruction: systemInstruction,
-        generation_config: { thinking_level: 'minimal' },
+        generation_config: { thinking_level: 'minimal', max_output_tokens: 280 },
         store: false,
       });
 
@@ -219,6 +287,7 @@ async function startServer() {
 
       res.json({ answer, model: PITCH_MODEL });
     } catch (err) {
+      console.error('[api/pitch error]', err);
       const mapped = mapGeminiError(err, lang);
       res.status(mapped.status).json({ error: mapped.message });
     }
@@ -240,7 +309,11 @@ async function startServer() {
       express.static(distDir, {
         maxAge: '7d',
         setHeaders: (res, filePath) => {
-          if (filePath.endsWith('index.html') || filePath.endsWith('sw.js') || filePath.endsWith('.webmanifest')) {
+          if (
+            filePath.endsWith('index.html') ||
+            filePath.endsWith('sw.js') ||
+            filePath.endsWith('.webmanifest')
+          ) {
             res.setHeader('Cache-Control', 'no-cache');
           }
         },

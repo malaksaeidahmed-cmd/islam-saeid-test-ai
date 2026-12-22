@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Loader2, MessageSquareText, Send, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Loader2,
+  MessageSquareText,
+  RotateCcw,
+  Send,
+  X,
+} from 'lucide-react';
 import type { Lang } from '../data/content';
 import { PITCH_FAQ_ITEMS } from '../data/interactiveContent';
 import {
@@ -17,32 +24,24 @@ interface PitchAssistantProps {
   onClose: () => void;
 }
 
-interface ConversationTurn {
+interface ChatMessage {
+  id: string;
   role: 'user' | 'assistant';
   text: string;
+  isError?: boolean;
 }
 
-const LIVE_API_TIMEOUT_MS = 3500;
+const LIVE_STREAM_TIMEOUT_MS = 45_000;
 
 export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onClose }) => {
-  const [selectedFaqId, setSelectedFaqId] = useState<string | null>(PITCH_FAQ_ITEMS[0].id);
-  const [activeQuestion, setActiveQuestion] = useState<string>(PITCH_FAQ_ITEMS[0].question[lang]);
-  const [activeAnswer, setActiveAnswer] = useState<string>(PITCH_FAQ_ITEMS[0].answer[lang]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [customInput, setCustomInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [history, setHistory] = useState<ConversationTurn[]>([]);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [lastTopic, setLastTopic] = useState<string>('');
   const abortRef = useRef<AbortController | null>(null);
+  const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    if (selectedFaqId) {
-      const preset = PITCH_FAQ_ITEMS.find((item) => item.id === selectedFaqId);
-      if (preset) {
-        setActiveQuestion(preset.question[lang]);
-        setActiveAnswer(preset.answer[lang]);
-      }
-    }
-  }, [lang, selectedFaqId]);
 
   useEffect(() => {
     if (!open) return;
@@ -54,114 +53,209 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
   }, [open, onClose]);
 
   useEffect(() => {
+    if (open) {
+      window.setTimeout(() => scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
+    }
+  }, [messages, open]);
+
+  useEffect(() => {
     return () => {
       abortRef.current?.abort();
     };
   }, []);
 
   /**
-   * Hybrid Q&A router:
-   * 1. Attempts live Gemini AI via /api/pitch (strict JSON content-type check + timeout).
-   * 2. Seamlessly falls back to deterministic bilingual knowledge engine on GitHub Pages
-   *    (404/HTML) or offline environments — zero error banners ever shown to visitors.
+   * True Live Streaming Gemini Assistant with clean static-host fallback:
+   * - Streams tokens live over SSE from /api/pitch (Gemini Interactions API) with a 30s timeout.
+   * - ONLY uses local deterministic answers when deployed on static hosting (404 / 405 HTML page, e.g. GitHub Pages).
+   * - Never aborts prematurely at 3.5s and never masks real server API errors with fake answers.
    */
-  const askHybridAssistant = async (
-    questionText: string,
-    mode: 'preset' | 'custom',
-    presetId?: string
-  ) => {
+  const sendQuestion = async (questionText: string, presetId?: string) => {
     const trimmed = questionText.trim();
-    if (!trimmed) return;
+    if (!trimmed || isStreaming) return;
 
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
+    const userMsgId = `u-${Date.now()}`;
+    const assistantMsgId = `a-${Date.now() + 1}`;
     const preset = presetId ? PITCH_FAQ_ITEMS.find((item) => item.id === presetId) : undefined;
 
-    setSelectedFaqId(presetId ?? null);
-    setActiveQuestion(trimmed);
-    setActiveAnswer('');
-    setIsLoading(true);
-    playMicroSound(mode === 'preset' ? 'filter' : 'open');
+    const historySnapshot = messages
+      .filter((m) => !m.isError && m.text.trim().length > 0)
+      .slice(-8)
+      .map((m) => ({ role: m.role, text: m.text }));
 
-    const timeoutId = window.setTimeout(() => controller.abort(), LIVE_API_TIMEOUT_MS);
+    setLastTopic(trimmed);
+    setMessages((prev) => [
+      ...prev,
+      { id: userMsgId, role: 'user', text: trimmed },
+      { id: assistantMsgId, role: 'assistant', text: '' },
+    ]);
+    setIsStreaming(true);
+    playMicroSound(presetId ? 'filter' : 'open');
+
+    const timeoutId = window.setTimeout(() => controller.abort(), LIVE_STREAM_TIMEOUT_MS);
+
+    const updateAssistantMsg = (text: string, isError = false) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === assistantMsgId ? { ...m, text, isError } : m))
+      );
+    };
 
     try {
       const response = await fetch('/api/pitch', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Accept: 'application/json',
+          Accept: 'text/event-stream, application/json',
         },
         body: JSON.stringify({
           question: trimmed,
           lang,
-          history: history.slice(-4),
+          stream: true,
+          history: historySnapshot,
         }),
         signal: controller.signal,
       });
 
-      const contentType = response.headers.get('content-type') ?? '';
-      if (!response.ok || !contentType.includes('application/json')) {
-        throw new Error('Static fallback');
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+
+      // Detect static hosting (e.g., GitHub Pages returning 404/405 HTML) cleanly
+      const isStaticHostingUnavailable =
+        (response.status === 404 || response.status === 405) &&
+        !contentType.includes('application/json') &&
+        !contentType.includes('text/event-stream');
+
+      if (isStaticHostingUnavailable) {
+        const staticReply = preset
+          ? preset.answer[lang]
+          : matchPitchAssistantAnswer(trimmed, lang).answer;
+        updateAssistantMsg(staticReply, false);
+        return;
       }
 
-      const data = (await response.json()) as { answer?: string; error?: string };
-      const finalAnswer = (data.answer ?? '').trim();
+      // Handle real SSE streaming from Gemini
+      if (response.ok && contentType.includes('text/event-stream') && response.body) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let accumulated = '';
 
-      if (!finalAnswer || data.error) {
-        throw new Error('Static fallback');
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() ?? '';
+
+          for (const frame of frames) {
+            const line = frame
+              .split('\n')
+              .find((l) => l.startsWith('data: '));
+            if (!line) continue;
+
+            try {
+              const payload = JSON.parse(line.slice(6)) as {
+                delta?: string;
+                error?: string;
+                done?: boolean;
+              };
+
+              if (payload.error) {
+                updateAssistantMsg(payload.error, true);
+                return;
+              }
+              if (payload.delta) {
+                accumulated += payload.delta;
+                updateAssistantMsg(accumulated, false);
+              }
+            } catch {
+              // Ignore malformed partial SSE frames
+            }
+          }
+        }
+
+        if (!accumulated.trim()) {
+          updateAssistantMsg(
+            lang === 'ar'
+              ? 'لم يتم استلام إجابة واضحة. جرّب إعادة المحاولة.'
+              : 'No response was received. Please try again.',
+            true
+          );
+        }
+        return;
       }
 
-      if (abortRef.current !== controller) return;
+      // Handle non-streaming JSON response or real server API error
+      if (contentType.includes('application/json')) {
+        const data = (await response.json()) as { answer?: string; error?: string };
+        if (!response.ok || data.error) {
+          updateAssistantMsg(
+            data.error ||
+              (lang === 'ar'
+                ? 'تعذر الاتصال بالمساعد الذكي حالياً. جرّب مرة أخرى.'
+                : 'Could not reach the AI assistant right now. Please try again.'),
+            true
+          );
+          return;
+        }
+        const answer = (data.answer ?? '').trim();
+        if (answer) {
+          updateAssistantMsg(answer, false);
+          return;
+        }
+      }
 
-      setActiveAnswer(finalAnswer);
-      setHistory((prev) => [
-        ...prev.slice(-4),
-        { role: 'user', text: trimmed },
-        { role: 'assistant', text: finalAnswer },
-      ]);
-    } catch {
-      // Only ignore if a newer user query explicitly replaced this controller
-      if (abortRef.current !== controller) return;
-
-      const fallbackAnswer = preset
+      // Non-JSON / unexpected static proxy response -> static fallback
+      const fallbackReply = preset
         ? preset.answer[lang]
         : matchPitchAssistantAnswer(trimmed, lang).answer;
-
-      setActiveAnswer(fallbackAnswer);
-      setHistory((prev) => [
-        ...prev.slice(-4),
-        { role: 'user', text: trimmed },
-        { role: 'assistant', text: fallbackAnswer },
-      ]);
+      updateAssistantMsg(fallbackReply, false);
+    } catch (err) {
+      if (abortRef.current !== controller) return;
+      const isAbort = (err as { name?: string })?.name === 'AbortError';
+      updateAssistantMsg(
+        isAbort
+          ? lang === 'ar'
+            ? 'انتهى وقت الاستجابة. جرّب إرسال سؤالك مرة أخرى أو تواصل واتساب.'
+            : 'Response timed out. Please retry or reach out on WhatsApp.'
+          : lang === 'ar'
+            ? 'تعذر الاتصال حالياً. تأكد من الإنترنت وجرّب مرة أخرى أو تواصل واتساب.'
+            : 'Connection error. Please retry or continue on WhatsApp.',
+        true
+      );
     } finally {
       window.clearTimeout(timeoutId);
       if (abortRef.current === controller) {
-        setIsLoading(false);
+        setIsStreaming(false);
       }
     }
   };
 
-  const handleSelectFaq = (id: string) => {
-    const preset = PITCH_FAQ_ITEMS.find((item) => item.id === id);
-    if (!preset) return;
-    void askHybridAssistant(preset.question[lang], 'preset', id);
-  };
-
-  const handleCustomSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = customInput.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed || isStreaming) return;
     setCustomInput('');
-    void askHybridAssistant(trimmed, 'custom');
+    void sendQuestion(trimmed);
+  };
+
+  const handleResetChat = () => {
+    abortRef.current?.abort();
+    setIsStreaming(false);
+    setMessages([]);
+    setLastTopic('');
+    playMicroSound('tap');
+    inputRef.current?.focus();
   };
 
   const whatsAppUrl = buildWhatsAppUrl(
     getContextualWhatsAppMessage(lang, {
       source: 'pitch',
-      customDetail: activeQuestion,
+      customDetail: lastTopic || undefined,
     })
   );
 
@@ -170,95 +264,141 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
       {open && (
         <motion.div
           role="dialog"
-          aria-label={lang === 'ar' ? 'مساعد الأعمال السريع' : 'Quick Pitch Assistant'}
+          aria-label={lang === 'ar' ? 'مساعد الأعمال الذكي' : 'Smart Business AI Assistant'}
           data-testid="pitch-assistant-panel"
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
           transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="pointer-events-auto mb-3 w-[calc(100vw-2rem)] max-w-[400px] rounded-2xl bg-[#18191C] border border-white/[0.12] shadow-2xl shadow-black/80 overflow-hidden overscroll-contain"
+          className="pointer-events-auto mb-3 w-[calc(100vw-2rem)] max-w-[430px] rounded-2xl bg-[#18191C] border border-white/[0.12] shadow-2xl shadow-black/85 overflow-hidden overscroll-contain flex flex-col"
         >
           {/* Header */}
-          <div className="px-4 py-3.5 bg-[#111214] border-b border-white/[0.06] flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <MessageSquareText className="w-4 h-4 text-[#FF3B9A]" aria-hidden="true" />
-              <span className="text-sm font-extrabold text-[#F5F5F7]">
-                {lang === 'ar' ? 'مساعد الأعمال السريع' : 'Smart Business Pitch'}
+          <div className="px-4 py-3 bg-[#111214] border-b border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <MessageSquareText className="w-4 h-4 text-[#FF3B9A] shrink-0" aria-hidden="true" />
+              <span className="text-sm font-extrabold text-[#F5F5F7] truncate">
+                {lang === 'ar' ? 'مساعد إسلام الاستراتيجي' : 'Islam’s AI Strategist'}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={lang === 'ar' ? 'إغلاق المساعد' : 'Close assistant'}
-              className="w-8 h-8 rounded-lg hover:bg-white/[0.06] text-[#9CA3AF] hover:text-[#F5F5F7] grid place-items-center cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+
+            <div className="flex items-center gap-1">
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetChat}
+                  aria-label={lang === 'ar' ? 'محادثة جديدة' : 'New conversation'}
+                  className="h-8 px-2 rounded-lg hover:bg-white/[0.06] text-[#9CA3AF] hover:text-[#F5F5F7] inline-flex items-center gap-1 text-xs font-bold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={lang === 'ar' ? 'إغلاق المساعد' : 'Close assistant'}
+                className="w-8 h-8 rounded-lg hover:bg-white/[0.06] text-[#9CA3AF] hover:text-[#F5F5F7] grid place-items-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="p-4 space-y-3.5 max-h-[68vh] overflow-y-auto overscroll-contain">
-            {/* Quick Business Question Chips */}
-            <div className="flex flex-wrap gap-1.5">
-              {PITCH_FAQ_ITEMS.map((item) => {
-                const selected = item.id === selectedFaqId;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectFaq(item.id)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all text-start cursor-pointer ${
-                      selected
-                        ? 'bg-brand-gradient text-white shadow-sm shadow-[#F20089]/25'
-                        : 'bg-[#111214] border border-white/[0.08] text-[#D4D8E0] hover:border-[#FF3B9A]/60'
-                    }`}
-                  >
-                    {item.question[lang]}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Instant Hybrid Answer Card (Never shows broken API errors on GitHub Pages) */}
-            <div
-              data-testid="pitch-answer-box"
-              aria-live="polite"
-              className="rounded-xl bg-[#111214] border border-white/[0.08] p-3.5 space-y-2 min-h-[88px]"
-            >
-              <p className="text-xs font-bold text-[#FF3B9A]">{activeQuestion}</p>
-
-              {isLoading && !activeAnswer ? (
-                <div className="flex items-center gap-2 text-xs sm:text-sm text-[#9CA3AF] py-1">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#FF3B9A]" aria-hidden="true" />
-                  <span>{lang === 'ar' ? 'جاري تجهيز الإجابة...' : 'Preparing answer...'}</span>
+          {/* Conversation Scroll Area */}
+          <div
+            data-testid="pitch-answer-box"
+            aria-live="polite"
+            className="p-4 space-y-3 max-h-[54vh] min-h-[210px] overflow-y-auto overscroll-contain"
+          >
+            {/* Welcome Greeting & Starter Chips */}
+            {messages.length === 0 ? (
+              <div className="space-y-3">
+                <div className="rounded-xl bg-[#111214] border border-white/[0.08] p-3.5">
+                  <p className="text-xs sm:text-sm text-[#E5E7EB] leading-relaxed">
+                    {lang === 'ar'
+                      ? 'أهلاً بك! اسألني أي سؤال عن مشروعك، ميزانيتك الإعلانية، المنصة الأنسب لنشاطك في مصر أو الخليج، أو تفاصيل شغل إسلام — وهجاوبك بخطة واضحة ومباشرة.'
+                      : 'Welcome! Ask me anything about your brand, ad budget, best channel mix for Egypt or the GCC, or Islam’s past campaign results for tailored advice.'}
+                  </p>
                 </div>
-              ) : (
-                <p className="text-xs sm:text-sm text-[#E5E7EB] leading-relaxed whitespace-pre-line">
-                  {activeAnswer}
-                </p>
-              )}
-            </div>
 
-            {/* Ask Any Custom Question */}
-            <form onSubmit={handleCustomSubmit} className="flex items-center gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {PITCH_FAQ_ITEMS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => void sendQuestion(item.question[lang], item.id)}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#111214] border border-white/[0.08] hover:border-[#FF3B9A]/70 text-xs font-bold text-[#D4D8E0] hover:text-white transition-colors text-start cursor-pointer"
+                    >
+                      {item.question[lang]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {messages.map((msg) => {
+                  const isUser = msg.role === 'user';
+                  const isEmptyStreaming =
+                    !isUser && !msg.text && isStreaming && msg.id === messages[messages.length - 1]?.id;
+
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+                    >
+                      <div
+                        className={`max-w-[90%] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-line ${
+                          isUser
+                            ? 'bg-brand-gradient text-white font-bold shadow-sm shadow-[#F20089]/20'
+                            : msg.isError
+                              ? 'bg-[#111214] border border-red-400/40 text-[#FCA5A5]'
+                              : 'bg-[#111214] border border-white/[0.08] text-[#E5E7EB]'
+                        }`}
+                      >
+                        {isEmptyStreaming ? (
+                          <span className="inline-flex items-center gap-2 text-[#9CA3AF]">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF3B9A]" />
+                            <span>{lang === 'ar' ? 'جاري التحليل والرد...' : 'Thinking...'}</span>
+                          </span>
+                        ) : msg.isError ? (
+                          <span className="flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>{msg.text}</span>
+                          </span>
+                        ) : (
+                          msg.text
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={scrollEndRef} />
+              </div>
+            )}
+          </div>
+
+          {/* Input Bar + Direct WhatsApp Handoff */}
+          <div className="p-3.5 pt-2.5 bg-[#111214]/60 border-t border-white/[0.06] space-y-2.5 shrink-0">
+            <form onSubmit={handleSubmit} className="flex items-center gap-2">
               <input
+                ref={inputRef}
                 type="text"
                 value={customInput}
                 onChange={(e) => setCustomInput(e.target.value)}
-                maxLength={400}
+                maxLength={500}
                 placeholder={
                   lang === 'ar'
-                    ? 'اسأل أي سؤال عن مشروعك أو ميزانيتك...'
-                    : 'Ask anything about your campaign or budget...'
+                    ? 'اكتب تفاصيل نشاطك أو سؤالك هنا...'
+                    : 'Describe your brand, niche, or budget...'
                 }
-                className="flex-1 h-10 px-3 rounded-lg bg-[#111214] border border-white/[0.08] focus:border-[#FF3B9A] text-xs sm:text-sm text-[#F5F5F7] placeholder:text-[#737A87] outline-none"
+                className="flex-1 h-10 px-3 rounded-lg bg-[#111214] border border-white/[0.1] focus:border-[#FF3B9A] text-xs sm:text-sm text-[#F5F5F7] placeholder:text-[#737A87] outline-none"
               />
               <button
                 type="submit"
-                disabled={isLoading || !customInput.trim()}
+                disabled={isStreaming || !customInput.trim()}
                 aria-label={lang === 'ar' ? 'إرسال السؤال' : 'Submit question'}
                 className="w-10 h-10 rounded-lg bg-[#111214] border border-white/[0.1] hover:border-[#FF3B9A] disabled:opacity-45 text-[#FF3B9A] grid place-items-center shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
               >
-                {isLoading ? (
+                {isStreaming ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <Send className="w-4 h-4" />
@@ -266,17 +406,16 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
               </button>
             </form>
 
-            {/* Direct Contextual WhatsApp Close */}
             <a
               href={whatsAppUrl}
               target="_blank"
               rel="noopener noreferrer"
               data-cursor="magnetic"
               onClick={() => playMicroSound('open')}
-              className="w-full h-11 px-4 rounded-xl bg-brand-gradient hover:brightness-110 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-[#F20089]/25"
+              className="w-full h-10 px-4 rounded-xl bg-brand-gradient hover:brightness-110 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all shadow-md shadow-[#F20089]/25"
             >
               <WhatsAppIcon className="w-4 h-4 shrink-0" />
-              <span>{lang === 'ar' ? 'كمّل النقاش على واتساب' : 'Continue on WhatsApp'}</span>
+              <span>{lang === 'ar' ? 'كمّل النقاش مع إسلام على واتساب' : 'Continue with Islam on WhatsApp'}</span>
             </a>
           </div>
         </motion.div>

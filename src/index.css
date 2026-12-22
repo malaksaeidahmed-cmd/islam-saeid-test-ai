@@ -158,15 +158,18 @@
   }
 }
 
-/* Native Vector PDF Print Styles for Bilingual Media Kit */
+/* Native Vector PDF Print Styles for Bilingual Executive A4 Media Kit */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm;
+    margin: 0;
   }
 
   html,
   body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 210mm !important;
     background: #ffffff !important;
     color: #111214 !important;
     -webkit-print-color-adjust: exact !important;
@@ -177,9 +180,26 @@
     display: none !important;
   }
 
-  .print-page-break {
-    page-break-before: always;
-    break-before: page;
+  .mediakit-a4-page {
+    width: 210mm !important;
+    height: 297mm !important;
+    padding: 9mm 12mm !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .mediakit-page-1 {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .mediakit-page-2 {
+    page-break-after: auto;
+    break-after: auto;
   }
 }
+
 

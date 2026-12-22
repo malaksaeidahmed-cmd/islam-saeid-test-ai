@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #111214;
+  --color-surface: #18191c;
+  --color-surface-elevated: #1e2127;
+  --color-line: #262a31;
+  --color-line-strong: #343944;
+  --color-ink: #f5f5f7;
+  --color-ink-muted: #9ca3af;
+  --color-ink-faint: #737a87;
+  --color-lime-accent: #b8ff00;
+  --color-lime-hover: #ccff47;
+  --color-lime-ink: #0a0a0a;
+
+  --font-ar: "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --font-en: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #111214;
+    color: #f5f5f7;
+    scroll-behavior: smooth;
+    scroll-padding-top: 84px;
+  }
+
+  html[lang="ar"] body {
+    font-family: var(--font-ar);
+  }
+
+  html[lang="en"] body {
+    font-family: var(--font-en);
+  }
+
+  body {
+    background-color: #111214;
+    color: #f5f5f7;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid #b8ff00;
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle 3% opacity editorial film grain texture over obsidian canvas */
+.film-grain {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+}
+
+/* Dual-direction smooth infinite marquees that pause on hover/focus and respect reduced motion */
+@keyframes marquee-ltr {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marquee-rtl {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.client-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-ltr 46s linear infinite;
+  will-change: transform;
+}
+
+.client-marquee-track-reverse {
+  display: flex;
+  width: max-content;
+  animation: marquee-rtl 50s linear infinite;
+  will-change: transform;
+}
+
+.client-marquee:hover .client-marquee-track,
+.client-marquee:focus-within .client-marquee-track,
+.client-marquee:hover .client-marquee-track-reverse,
+.client-marquee:focus-within .client-marquee-track-reverse {
+  animation-play-state: paused;
+}
+
+/* Hide scrollbars cleanly for mobile touch-scrollable marquee fallback */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .client-marquee-track,
+  .client-marquee-track-reverse {
+    animation: none;
+  }
+}

@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Link2, X } from 'lucide-react';
 import {
   CATEGORY_LABELS,
   UI_COPY,
   type Lang,
   type WorkItem,
 } from '../data/content';
+import { getWorkDeepDive } from '../data/interactiveContent';
 import { computeSwipeDelta, formatEditorialIndex, getDirectionForLang } from '../utils/portfolio';
 import { buildWhatsAppUrl, getContextualWhatsAppMessage } from '../utils/conversion';
+import { buildProjectShareUrl } from '../utils/deepLink';
 import { playMicroSound } from '../utils/sound';
 import { WhatsAppIcon } from './Icons';
 
@@ -18,6 +20,7 @@ interface LightboxModalProps {
   lang: Lang;
   onClose: () => void;
   onStep: (delta: -1 | 1) => void;
+  onCopySuccess?: (msg: string) => void;
 }
 
 export const LightboxModal: React.FC<LightboxModalProps> = ({
@@ -26,10 +29,13 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   lang,
   onClose,
   onStep,
+  onCopySuccess,
 }) => {
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
   const item = items[activeIndex];
@@ -64,10 +70,61 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, [dir, onClose, onStep]);
 
   if (!item) return null;
+
+  const deepDive = getWorkDeepDive(item);
+  const isCopied = copiedId === item.id;
+
+  const handleCopyProjectLink = async () => {
+    const shareUrl = buildProjectShareUrl(
+      window.location.origin,
+      window.location.pathname,
+      lang,
+      item.id
+    );
+
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      const textarea = document.createElement('textarea');
+      textarea.value = shareUrl;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        copied = true;
+      } catch {
+        copied = false;
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    if (copied) {
+      setCopiedId(item.id);
+      playMicroSound('tap');
+      onCopySuccess?.(
+        lang === 'ar' ? 'تم نسخ رابط المشروع المباشر' : 'Direct project link copied'
+      );
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 2200);
+    }
+  };
 
   const handleTouchStart = (e: React.TouchEvent) => {
     const touch = e.touches[0];
@@ -85,7 +142,6 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
     const dx = Math.abs(touch.clientX - touchStartRef.current.x);
     const dy = Math.abs(touch.clientY - touchStartRef.current.y);
 
-    // Only trigger swipe when gesture is clearly horizontal so modal vertical scroll stays smooth
     if (dx > dy) {
       const delta = computeSwipeDelta(touchStartRef.current.x, touch.clientX, dir);
       if (delta !== 0) {
@@ -107,7 +163,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
       initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-[65] bg-[#08090B]/95 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overscroll-contain"
+      className="fixed inset-0 z-[65] bg-[#08090B]/95 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overscroll-contain print:hidden"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -122,15 +178,40 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         >
           {indexLabel}
         </span>
-        <button
-          ref={closeBtnRef}
-          type="button"
-          onClick={onClose}
-          aria-label={UI_COPY.portfolio.closeAria[lang]}
-          className="pointer-events-auto w-11 h-11 rounded-lg bg-[#17191D] border border-[#343944] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] inline-flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
+
+        <div className="pointer-events-auto flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="lightbox-copy-link"
+            onClick={() => void handleCopyProjectLink()}
+            className="h-11 px-3.5 rounded-lg bg-[#17191D] border border-[#343944] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] inline-flex items-center gap-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+          >
+            {isCopied ? (
+              <Check className="w-4 h-4 text-[#FF3B9A]" aria-hidden="true" />
+            ) : (
+              <Link2 className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>
+              {isCopied
+                ? lang === 'ar'
+                  ? 'تم النسخ'
+                  : 'Link Copied'
+                : lang === 'ar'
+                  ? 'نسخ رابط المشروع'
+                  : 'Copy Link'}
+            </span>
+          </button>
+
+          <button
+            ref={closeBtnRef}
+            type="button"
+            onClick={onClose}
+            aria-label={UI_COPY.portfolio.closeAria[lang]}
+            className="w-11 h-11 rounded-lg bg-[#17191D] border border-[#343944] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] inline-flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
       {/* Prev Navigation Button */}
@@ -143,8 +224,8 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         {dir === 'rtl' ? <ChevronRight className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
       </button>
 
-      {/* Main Content Container (fixed overflow-y-auto without conflicting overflow-hidden) */}
-      <div className="w-full max-w-5xl max-h-[86vh] overflow-y-auto overscroll-contain bg-[#17191D] border border-[#262A31] rounded-2xl">
+      {/* Main Content Container */}
+      <div className="w-full max-w-5xl max-h-[84vh] overflow-y-auto overscroll-contain bg-[#17191D] border border-[#262A31] rounded-2xl">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={item.id}
@@ -155,18 +236,18 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
             className="grid grid-cols-1 lg:grid-cols-12"
           >
             {/* Enlarged Artwork Stage */}
-            <div className="lg:col-span-7 bg-[#0E1013] flex items-center justify-center p-4 sm:p-6 min-h-[280px] lg:min-h-[520px]">
+            <div className="lg:col-span-7 bg-[#0E1013] flex items-center justify-center p-4 sm:p-6 min-h-[260px] lg:min-h-[540px]">
               <img
                 src={item.image}
                 alt={`${item.client[lang]} — ${CATEGORY_LABELS[item.category][lang]}`}
                 decoding="async"
                 referrerPolicy="no-referrer"
-                className="max-h-[60vh] lg:max-h-[76vh] w-auto max-w-full object-contain rounded-lg"
+                className="max-h-[56vh] lg:max-h-[76vh] w-auto max-w-full object-contain rounded-lg"
               />
             </div>
 
-            {/* Client & Concrete Result Details */}
-            <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between gap-6 border-t lg:border-t-0 lg:border-s border-[#262A31]">
+            {/* Client + Structured Case Study Deep-Dive */}
+            <div className="lg:col-span-5 p-6 sm:p-7 flex flex-col justify-between gap-5 border-t lg:border-t-0 lg:border-s border-[#262A31]">
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-[#A1A7B3]">
                   <span>{CATEGORY_LABELS[item.category][lang]}</span>
@@ -174,26 +255,55 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                   <span>{item.market[lang]}</span>
                 </div>
 
-                <h3 className="mt-2 text-2xl font-black text-[#F5F5F7] leading-snug">
+                <h3 className="mt-1.5 text-2xl font-black text-[#F5F5F7] leading-snug">
                   {item.client[lang]}
                 </h3>
 
-                {/* Concrete Result Box */}
-                <div className="mt-5 p-4 rounded-xl bg-[#111214] border border-[#FF3B9A]/35">
-                  <p className="text-xs font-bold text-[#FF3B9A] mb-1.5">
+                {/* Verified Outcome Box */}
+                <div className="mt-4 p-4 rounded-xl bg-[#111214] border border-[#FF3B9A]/35">
+                  <p className="text-xs font-bold text-[#FF3B9A] mb-1">
                     {UI_COPY.portfolio.resultLabel[lang]}
                   </p>
-                  <p className="text-base font-extrabold text-[#F5F5F7] leading-relaxed tabular-nums">
+                  <p className="text-sm sm:text-base font-extrabold text-[#F5F5F7] leading-relaxed tabular-nums">
                     {item.metric[lang]}
                   </p>
                 </div>
 
-                <p className="mt-5 text-sm sm:text-base text-[#A1A7B3] leading-relaxed">
-                  {item.summary[lang]}
-                </p>
+                {/* Challenge -> Strategy -> Deliverables Breakdown */}
+                <div
+                  data-testid="lightbox-case-deepdive"
+                  className="mt-4 space-y-3 border-t border-white/[0.06] pt-4"
+                >
+                  <div>
+                    <p className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider">
+                      {lang === 'ar' ? 'التحدي' : 'Challenge'}
+                    </p>
+                    <p className="mt-1 text-xs sm:text-sm text-[#D4D8E0] leading-relaxed">
+                      {deepDive.challenge[lang]}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider">
+                      {lang === 'ar' ? 'الاستراتيجية والتنفيذ' : 'Strategy & Execution'}
+                    </p>
+                    <p className="mt-1 text-xs sm:text-sm text-[#D4D8E0] leading-relaxed">
+                      {deepDive.strategy[lang]}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-white/[0.06]">
+                    <p className="text-[11px] font-bold text-[#737A87]">
+                      {lang === 'ar' ? 'نطاق التسليم' : 'Deliverables'}
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-[#A1A7B3]">
+                      {deepDive.deliverables[lang]}
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 <a
                   href={buildWhatsAppUrl(
                     getContextualWhatsAppMessage(lang, {

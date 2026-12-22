@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Expand } from 'lucide-react';
 import {
@@ -23,6 +23,9 @@ interface PortfolioSectionProps {
   lang: Lang;
   activeCategory: WorkCategory;
   onSelectCategory: (cat: WorkCategory) => void;
+  activeWorkId: string | null;
+  onSelectWorkId: (id: string | null) => void;
+  onToast?: (message: string) => void;
 }
 
 const FILTER_ORDER: WorkCategory[] = [
@@ -132,8 +135,10 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
   lang,
   activeCategory,
   onSelectCategory,
+  activeWorkId,
+  onSelectWorkId,
+  onToast,
 }) => {
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
   const counts = useMemo(() => getCategoryCounts(PORTFOLIO_WORKS), []);
@@ -148,8 +153,21 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
     [activeCategory]
   );
 
+  // If deep-linked to a work outside the currently filtered category, use the full list for the lightbox
+  const lightboxItems = useMemo(() => {
+    if (!activeWorkId) return visibleWorks;
+    const inVisible = visibleWorks.some((w) => w.id === activeWorkId);
+    return inVisible ? visibleWorks : PORTFOLIO_WORKS;
+  }, [activeWorkId, visibleWorks]);
+
+  const lightboxIndex = useMemo(() => {
+    if (!activeWorkId) return null;
+    const idx = lightboxItems.findIndex((w) => w.id === activeWorkId);
+    return idx >= 0 ? idx : null;
+  }, [activeWorkId, lightboxItems]);
+
   const handleCategoryChange = (cat: WorkCategory) => {
-    setLightboxIndex(null);
+    onSelectWorkId(null);
     onSelectCategory(cat);
     playMicroSound('filter');
   };
@@ -238,7 +256,7 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
           })}
         </div>
 
-        {/* Unified Portfolio Grid — Smooth GPU fade/translate without expensive 26-card FLIP layout thrashing */}
+        {/* Unified Portfolio Grid */}
         <motion.div
           key={activeCategory}
           data-testid="portfolio-grid"
@@ -256,14 +274,14 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
                 key={item.id}
                 type="button"
                 data-cursor="view"
+                data-work-id={item.id}
                 onClick={() => {
-                  setLightboxIndex(idx);
+                  onSelectWorkId(item.id);
                   playMicroSound('open');
                 }}
                 aria-label={`${item.client[lang]} — ${CATEGORY_LABELS[item.category][lang]}`}
                 className="portfolio-card-perf group text-start rounded-2xl overflow-hidden bg-[#18191C] border border-white/[0.06] hover:border-[#FF3B9A]/80 hover:-translate-y-0.5 transition-[border-color,transform] duration-200 flex flex-col cursor-pointer"
               >
-                {/* Authentic Device / Studio Environment Frame */}
                 <div className="relative w-full overflow-hidden">
                   <MockupArtworkFrame item={item} lang={lang} />
                   <div
@@ -274,7 +292,6 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
                   </div>
                 </div>
 
-                {/* Editorial Card Meta (Zero-Pill discipline, always visible on mobile & desktop) */}
                 <div className="p-5 flex-1 flex flex-col justify-between border-t border-white/[0.06]">
                   <div>
                     <div className="flex items-center justify-between gap-3 text-xs">
@@ -306,15 +323,16 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
 
       {lightboxIndex !== null && (
         <LightboxModal
-          items={visibleWorks}
+          items={lightboxItems}
           activeIndex={lightboxIndex}
           lang={lang}
-          onClose={() => setLightboxIndex(null)}
-          onStep={(delta) =>
-            setLightboxIndex((prev) =>
-              prev === null ? null : getNextLightboxIndex(prev, delta, visibleWorks.length)
-            )
-          }
+          onClose={() => onSelectWorkId(null)}
+          onCopySuccess={onToast}
+          onStep={(delta) => {
+            const nextIdx = getNextLightboxIndex(lightboxIndex, delta, lightboxItems.length);
+            const nextItem = lightboxItems[nextIdx];
+            if (nextItem) onSelectWorkId(nextItem.id);
+          }}
         />
       )}
     </section>

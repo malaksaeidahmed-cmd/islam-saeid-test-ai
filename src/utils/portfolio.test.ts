@@ -11,6 +11,13 @@ import {
 } from '../data/content';
 import {
   BEFORE_AFTER_STUDIES,
+  DIAGNOSTIC_BOTTLENECKS,
+  DIAGNOSTIC_BUDGETS,
+  DIAGNOSTIC_GOALS,
+  DIAGNOSTIC_MARKETS,
+  EVENT_OPS_CAPABILITIES,
+  EVENT_OPS_METRICS,
+  getWorkDeepDive,
   PITCH_FAQ_ITEMS,
   ROI_INDUSTRIES,
 } from '../data/interactiveContent';
@@ -27,10 +34,18 @@ import {
   buildWhatsAppUrl,
   estimateCampaignRoi,
   formatMoneyCompact,
+  generateBrandDiagnostic,
   getAvailabilityText,
   getContextualWhatsAppMessage,
   matchPitchAssistantAnswer,
 } from './conversion';
+import {
+  buildLangUrl,
+  buildProjectShareUrl,
+  buildWorkHash,
+  parseInitialLang,
+  parseWorkIdFromHash,
+} from './deepLink';
 
 test('dataset integrity: 26 works, 32 client logos (8 GCC + 24 Egypt), 40+ brands copy, 8 services, 4 proof stats, 5 timeline items & Eventocity attribution', () => {
   assert.equal(PORTFOLIO_WORKS.length, 26);
@@ -63,6 +78,10 @@ test('dataset integrity: 26 works, 32 client logos (8 GCC + 24 Egypt), 40+ brand
   for (const work of PORTFOLIO_WORKS) {
     assert.ok(work.image.startsWith('/assets/webp/') && work.image.endsWith('.webp'), `Expected webp for ${work.id}`);
     assert.ok(work.metric.ar.length > 5 && work.metric.en.length > 5, `Expected bilingual metric for ${work.id}`);
+    const deep = getWorkDeepDive(work);
+    assert.ok(deep.challenge.ar.length > 10 && deep.challenge.en.length > 10, `Expected challenge for ${work.id}`);
+    assert.ok(deep.strategy.ar.length > 10 && deep.strategy.en.length > 10, `Expected strategy for ${work.id}`);
+    assert.ok(deep.deliverables.ar.length > 5 && deep.deliverables.en.length > 5, `Expected deliverables for ${work.id}`);
   }
 
   for (const logo of CLIENT_LOGOS) {
@@ -76,10 +95,16 @@ test('dataset integrity: 26 works, 32 client logos (8 GCC + 24 Egypt), 40+ brand
   assert.ok(EVENTS_LIST[1].partner.ar.includes('SPREX اليابانية'));
 });
 
-test('interactive conversion datasets: 3 before/after studies, 4 ROI industries, 5 pitch FAQs', () => {
+test('interactive conversion datasets: before/after, ROI, Brand Diagnostic & Event Ops metrics', () => {
   assert.equal(BEFORE_AFTER_STUDIES.length, 3);
   assert.equal(ROI_INDUSTRIES.length, 4);
   assert.equal(PITCH_FAQ_ITEMS.length, 5);
+  assert.equal(DIAGNOSTIC_GOALS.length, 4);
+  assert.equal(DIAGNOSTIC_MARKETS.length, 3);
+  assert.equal(DIAGNOSTIC_BUDGETS.length, 3);
+  assert.equal(DIAGNOSTIC_BOTTLENECKS.length, 4);
+  assert.equal(EVENT_OPS_METRICS.length, 4);
+  assert.equal(EVENT_OPS_CAPABILITIES.length, 4);
 });
 
 test('category counts add up to 26 and filterWorks matches counts', () => {
@@ -146,6 +171,9 @@ test('dynamic WhatsApp pre-fill encodes contextual Arabic and English messages c
 
   const enServiceMsg = getContextualWhatsAppMessage('en', { source: 'service', label: 'Event Operations' });
   assert.ok(enServiceMsg.includes('Event Operations'));
+
+  const arEventMsg = getContextualWhatsAppMessage('ar', { source: 'events', label: 'إدارة الأزمات' });
+  assert.ok(arEventMsg.includes('إدارة الأزمات'));
 });
 
 test('ROI estimator returns valid ranges, budget split summing to 100%, and currency formatting', () => {
@@ -157,14 +185,63 @@ test('ROI estimator returns valid ranges, budget split summing to 100%, and curr
   assert.equal(formatMoneyCompact(2500, 'USD', 'ar'), '$2,500');
 });
 
-test('live availability badge resolves current month and pitch assistant matches intents', () => {
+test('30-second Brand Diagnostic generates market-localized roadmap and structured WhatsApp brief', () => {
+  const ksaPlan = generateBrandDiagnostic(
+    { goal: 'sales', market: 'ksa', budgetTier: 'growth', bottleneck: 'tracking' },
+    'ar'
+  );
+  assert.equal(ksaPlan.roadmap.length, 3);
+  assert.ok(ksaPlan.recommendedChannels.length >= 3);
+  assert.ok(ksaPlan.budgetLabel.includes('ر.س'));
+  assert.ok(ksaPlan.whatsAppMessage.includes('السعودية'));
+  assert.ok(ksaPlan.roadmap[0].detail.includes('Pixel'));
+
+  const enGccPlan = generateBrandDiagnostic(
+    { goal: 'leads', market: 'gcc', budgetTier: 'scale', bottleneck: 'cpa' },
+    'en'
+  );
+  assert.equal(enGccPlan.roadmap.length, 3);
+  assert.ok(enGccPlan.budgetLabel.includes('$5,000+'));
+  assert.ok(enGccPlan.whatsAppMessage.includes('High-Ticket Qualified Leads'));
+});
+
+test('deep-link parser and shareable URL builder support GitHub Pages static routing', () => {
+  const validIds = new Set(PORTFOLIO_WORKS.map((w) => w.id));
+
+  assert.equal(parseInitialLang('?lang=en', 'ar'), 'en');
+  assert.equal(parseInitialLang('?lang=ar', 'en'), 'ar');
+  assert.equal(parseInitialLang('', 'en'), 'en');
+  assert.equal(parseInitialLang('', null), 'ar');
+
+  assert.equal(parseWorkIdFromHash('#work/campaigns-woody', validIds), 'campaigns-woody');
+  assert.equal(parseWorkIdFromHash('#work/non-existent-id', validIds), null);
+  assert.equal(parseWorkIdFromHash('#contact', validIds), null);
+
+  assert.equal(buildWorkHash('campaigns-woody'), '#work/campaigns-woody');
+  assert.equal(
+    buildProjectShareUrl('https://islamsaeid.me', '/', 'en', 'website-as-international'),
+    'https://islamsaeid.me/?lang=en#work/website-as-international'
+  );
+  assert.equal(
+    buildLangUrl('https://islamsaeid.me', '/', 'ar', '#events'),
+    'https://islamsaeid.me/?lang=ar#events'
+  );
+});
+
+test('live availability badge resolves current month and hybrid pitch assistant matches all core intents', () => {
   const decDate = new Date(2026, 11, 22);
   assert.equal(getAvailabilityText('ar', decDate), 'متاح حالياً لمشروعين جدد في ديسمبر');
   assert.equal(getAvailabilityText('en', decDate), 'Available for 2 new projects in December');
 
   const ksaMatch = matchPitchAssistantAnswer('بتشتغل في السعودية والخليج؟', 'ar');
-  assert.ok(ksaMatch.answer.includes('السعودية'));
+  assert.ok(ksaMatch.answer.includes('40+'));
 
   const eventMatch = matchPitchAssistantAnswer('Do you manage live events?', 'en');
   assert.ok(eventMatch.answer.includes('Eventocity'));
+
+  const caseMatch = matchPitchAssistantAnswer('احكيلي عن شغل حلواني الشيبى ووودي', 'ar');
+  assert.ok(caseMatch.answer.includes('3,400+'));
+
+  const servicesMatch = matchPitchAssistantAnswer('Can I get your Media Kit PDF and services?', 'en');
+  assert.ok(servicesMatch.answer.includes('Media Kit'));
 });

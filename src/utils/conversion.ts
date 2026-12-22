@@ -3,6 +3,33 @@ import type { Lang } from '../data/content';
 export type RoiIndustryId = 'ecommerce' | 'clinics' | 'realestate' | 'fnb';
 export type RoiCurrency = 'EGP' | 'SAR' | 'USD';
 
+export type DiagnosticGoalId = 'sales' | 'messages' | 'leads' | 'launch';
+export type DiagnosticMarketId = 'egypt' | 'ksa' | 'gcc';
+export type DiagnosticBudgetId = 'starter' | 'growth' | 'scale';
+export type DiagnosticBottleneckId = 'cpa' | 'creative' | 'tracking' | 'scaling';
+
+export interface BrandDiagnosticInput {
+  goal: DiagnosticGoalId;
+  market: DiagnosticMarketId;
+  budgetTier: DiagnosticBudgetId;
+  bottleneck: DiagnosticBottleneckId;
+}
+
+export interface BrandDiagnosticStep {
+  phase: string;
+  title: string;
+  detail: string;
+}
+
+export interface BrandDiagnosticPlan {
+  headline: string;
+  recommendedChannels: string[];
+  budgetLabel: string;
+  primaryKpi: string;
+  roadmap: BrandDiagnosticStep[];
+  whatsAppMessage: string;
+}
+
 export interface RoiEstimateResult {
   industry: RoiIndustryId;
   currency: RoiCurrency;
@@ -28,6 +55,9 @@ export interface WhatsAppContext {
     | 'service'
     | 'before-after'
     | 'roi'
+    | 'diagnostic'
+    | 'events'
+    | 'mediakit'
     | 'tools'
     | 'pitch'
     | 'contact'
@@ -64,10 +94,20 @@ export function getContextualWhatsAppMessage(lang: Lang, ctx: WhatsAppContext): 
         return ctx.customDetail
           ? `أهلاً إسلام، جربت حاسبة العائد على موقعك: ${ctx.customDetail} — يلا نبني الخطة.`
           : 'أهلاً إسلام، جربت حاسبة العائد على موقعك وحابب نبني خطة حملتنا.';
+      case 'diagnostic':
+        return ctx.customDetail
+          ? ctx.customDetail
+          : 'أهلاً إسلام، عملت تشخيص البراند على موقعك وحابب أبدأ خطة الـ 30 يوم.';
+      case 'events':
+        return item
+          ? `أهلاً إسلام، مهتم بتشغيل وإنتاج فعالية (${item}) وحابب أتناقش معاك في التفاصيل والتجهيز الميداني.`
+          : 'أهلاً إسلام، عندنا فعالية قادمة وحابب أتناقش معاك في قيادة التشغيل والإنتاج الميداني.';
+      case 'mediakit':
+        return 'أهلاً إسلام، راجعت الملف التعريفي (Media Kit) وحابب أتناقش معاك في إدارة حملات براندنا.';
       case 'tools':
         return item
-          ? `أهلاً إسلام، شوفت أداة "${item}" في مختبر الأدوات وحابب أتناقش معاك في إدارة إعلاناتنا.`
-          : 'أهلاً إسلام، شوفت مختبر الأدوات وحابب أتناقش معاك في إدارة إعلاناتنا.';
+          ? `أهلاً إسلام، شوفت أداة "${item}" وحابب أتناقش معاك في إدارة إعلاناتنا.`
+          : 'أهلاً إسلام، حابب أتناقش معاك في إدارة إعلاناتنا.';
       case 'pitch':
         return ctx.customDetail
           ? `أهلاً إسلام، عندي استفسار بخصوص: ${ctx.customDetail}`
@@ -93,11 +133,21 @@ export function getContextualWhatsAppMessage(lang: Lang, ctx: WhatsAppContext): 
     case 'roi':
       return ctx.customDetail
         ? `Hi Islam, I used your ROI Estimator: ${ctx.customDetail} — let's build the action plan.`
-        : "Hi Islam, I ran your ROI Estimator and would like to map out our campaign plan.";
+        : 'Hi Islam, I ran your ROI Estimator and would like to map out our campaign plan.';
+    case 'diagnostic':
+      return ctx.customDetail
+        ? ctx.customDetail
+        : 'Hi Islam, I completed the 30-second brand diagnostic on your site and would like to start our 30-day roadmap.';
+    case 'events':
+      return item
+        ? `Hi Islam, I'm reaching out regarding Event Operations (${item}) and would like to discuss scope and ground execution.`
+        : 'Hi Islam, we have an upcoming event and would like to discuss live operations & production leadership.';
+    case 'mediakit':
+      return 'Hi Islam, I reviewed your Media Kit and would like to discuss scaling campaigns for our brand.';
     case 'tools':
       return item
-        ? `Hi Islam, I checked out "${item}" in your Tools Lab and would like to discuss managing our ads.`
-        : 'Hi Islam, I saw your Free Tools Lab and would love to discuss scaling our brand.';
+        ? `Hi Islam, I checked out "${item}" and would like to discuss managing our ads.`
+        : 'Hi Islam, I would love to discuss scaling our brand.';
     case 'pitch':
       return ctx.customDetail
         ? `Hi Islam, quick question regarding: ${ctx.customDetail}`
@@ -162,7 +212,6 @@ export function estimateCampaignRoi(
   const bench = INDUSTRY_BENCHMARKS[industry];
   const budgetInEgp = safeBudget * CURRENCY_TO_EGP[currency];
 
-  // Slight efficiency bonus at higher scale budgets (better algorithm data density)
   const scaleFactor = budgetInEgp >= 100000 ? 1.12 : budgetInEgp >= 50000 ? 1.05 : 1.0;
 
   const minRoas = Number((bench.minRoas * scaleFactor).toFixed(1));
@@ -171,7 +220,10 @@ export function estimateCampaignRoi(
   const maxRevenue = Math.round(safeBudget * maxRoas);
 
   const estimatedLeadsMin = Math.max(10, Math.round(budgetInEgp / bench.cplEgpMax));
-  const estimatedLeadsMax = Math.max(estimatedLeadsMin + 15, Math.round(budgetInEgp / bench.cplEgpMin));
+  const estimatedLeadsMax = Math.max(
+    estimatedLeadsMin + 15,
+    Math.round(budgetInEgp / bench.cplEgpMin)
+  );
 
   return {
     industry,
@@ -195,6 +247,160 @@ export function formatMoneyCompact(amount: number, currency: RoiCurrency, lang: 
   if (currency === 'USD') return `$${formatted}`;
   if (currency === 'SAR') return lang === 'ar' ? `${formatted} ر.س` : `SAR ${formatted}`;
   return lang === 'ar' ? `${formatted} ج.م` : `EGP ${formatted}`;
+}
+
+const MARKET_BUDGET_LABELS: Record<
+  DiagnosticMarketId,
+  Record<DiagnosticBudgetId, { ar: string; en: string }>
+> = {
+  egypt: {
+    starter: { ar: '15,000 – 40,000 ج.م / شهر', en: 'EGP 15K – 40K / mo' },
+    growth: { ar: '40,000 – 100,000 ج.م / شهر', en: 'EGP 40K – 100K / mo' },
+    scale: { ar: '+100,000 ج.م / شهر', en: 'EGP 100K+ / mo' },
+  },
+  ksa: {
+    starter: { ar: '3,000 – 8,000 ر.س / شهر', en: 'SAR 3K – 8K / mo' },
+    growth: { ar: '8,000 – 20,000 ر.س / شهر', en: 'SAR 8K – 20K / mo' },
+    scale: { ar: '+20,000 ر.س / شهر', en: 'SAR 20K+ / mo' },
+  },
+  gcc: {
+    starter: { ar: '$500 – $1,500 / شهر', en: '$500 – $1,500 / mo' },
+    growth: { ar: '$1,500 – $5,000 / شهر', en: '$1,500 – $5,000 / mo' },
+    scale: { ar: '+$5,000 / شهر', en: '$5,000+ / mo' },
+  },
+};
+
+const GOAL_NAMES: Record<DiagnosticGoalId, { ar: string; en: string }> = {
+  sales: { ar: 'مبيعات متجر إلكتروني', en: 'E-Commerce Sales' },
+  messages: { ar: 'رسائل ومحادثات مبيعات', en: 'Sales Conversations (DM/WhatsApp)' },
+  leads: { ar: 'عملاء محتملين (High-Ticket Leads)', en: 'High-Ticket Qualified Leads' },
+  launch: { ar: 'إطلاق براند أو فرع جديد', en: 'New Brand / Branch Launch' },
+};
+
+const MARKET_NAMES: Record<DiagnosticMarketId, { ar: string; en: string }> = {
+  egypt: { ar: 'مصر', en: 'Egypt' },
+  ksa: { ar: 'السعودية', en: 'Saudi Arabia' },
+  gcc: { ar: 'دول الخليج (GCC)', en: 'GCC Markets' },
+};
+
+const BOTTLENECK_NAMES: Record<DiagnosticBottleneckId, { ar: string; en: string }> = {
+  cpa: { ar: 'ارتفاع تكلفة العميل / الطلب', en: 'High CPA / Cost per Order' },
+  creative: { ar: 'ضعف المحتوى الإعلاني والتفاعل', en: 'Weak Ad Creatives & Low CTR' },
+  tracking: { ar: 'غياب تتبع دقيق للنتائج (Pixel/GA4)', en: 'Broken Tracking & Attribution' },
+  scaling: { ar: 'صعوبة مضاعفة الميزانية بأرباح ثابتة', en: 'Scaling Budget Without Losing ROAS' },
+};
+
+/**
+ * Deterministic 30-second brand diagnostic engine that turns 4 quick selections
+ * into a tailored 30-day campaign roadmap and a structured WhatsApp brief.
+ */
+export function generateBrandDiagnostic(
+  input: BrandDiagnosticInput,
+  lang: Lang
+): BrandDiagnosticPlan {
+  const budgetLabel = MARKET_BUDGET_LABELS[input.market][input.budgetTier][lang];
+  const goalName = GOAL_NAMES[input.goal][lang];
+  const marketName = MARKET_NAMES[input.market][lang];
+  const bottleneckName = BOTTLENECK_NAMES[input.bottleneck][lang];
+
+  const channelsByGoal: Record<DiagnosticGoalId, string[]> = {
+    sales:
+      input.market === 'egypt'
+        ? ['Meta Ads (Advantage+ & Retargeting)', 'TikTok Spark Ads', 'Google Shopping / Search']
+        : ['Meta Ads (Conversion Funnel)', 'TikTok & Snapchat Ads', 'Google Search High-Intent'],
+    messages:
+      input.market === 'egypt'
+        ? ['Meta Click-to-WhatsApp / Messenger', 'Instagram Reels Boosted Hooks', 'Retargeting Offers']
+        : ['Meta Click-to-WhatsApp', 'TikTok Direct Lead Hooks', 'Local Geo-Targeted Search'],
+    leads: ['Meta Lead Forms + Qualification', 'Google Search Intent Campaigns', 'Retargeting Case Proof'],
+    launch: ['Meta Reach + ThruPlay Video', 'TikTok High-Velocity Reels', 'Direct Offer Conversion Push'],
+  };
+
+  const primaryKpiByGoal: Record<DiagnosticGoalId, { ar: string; en: string }> = {
+    sales: { ar: 'عائد الإنفاق (ROAS) + تكلفة الشراء (CPA)', en: 'Blended ROAS & Cost per Purchase (CPA)' },
+    messages: { ar: 'تكلفة المحادثة المؤهلة + نسبة إغلاق الطلبات', en: 'Cost per Qualified Chat & Close Rate' },
+    leads: { ar: 'تكلفة العميل المؤهل (CPL) + جودة المبيعات', en: 'Cost per Qualified Lead (CPL) & Pipeline Fit' },
+    launch: { ar: 'تكلفة الوصول (CPM) + ThruPlay + طلبات الافتتاح', en: 'CPM Efficiency, ThruPlay & Launch Demand' },
+  };
+
+  const week1FocusByBottleneck: Record<DiagnosticBottleneckId, { ar: string; en: string }> = {
+    cpa: {
+      ar: 'إعادة هيكلة شرائح الجمهور والعرض البيعي لخفض تكلفة الاستحواذ المهدرة فورًا.',
+      en: 'Restructure audience segmentation and core offer angles to stop wasted ad spend immediately.',
+    },
+    creative: {
+      ar: 'إنتاج 4–6 زوايا إعلانية (Reels وتصميمات تباين عالٍ) مصممة لوقف التمرير في أول 3 ثوانٍ.',
+      en: 'Script and produce 4–6 scroll-stopping Reels & static ad hooks engineered for first-3-second retention.',
+    },
+    tracking: {
+      ar: 'تفعيل وربط Meta Pixel + Conversion API + Google Analytics GA4 لقياس كل جنيه بدقة.',
+      en: 'Deploy verified Meta Pixel, Conversions API, and GA4 events so every currency unit is tracked cleanly.',
+    },
+    scaling: {
+      ar: 'مراجعة تاريخ الحساب وعزل الحملات الرابحة لبناء هيكل توسّع تدريجي بدون كسر الـ ROAS.',
+      en: 'Audit historical winners and isolate top creatives into a disciplined scaling architecture.',
+    },
+  };
+
+  const headline =
+    lang === 'ar'
+      ? `خطة 30 يوم لـ ${goalName} في ${marketName}`
+      : `30-Day ${goalName} Plan for ${marketName}`;
+
+  const roadmap: BrandDiagnosticStep[] =
+    lang === 'ar'
+      ? [
+          {
+            phase: 'الأيام 1–7',
+            title: 'المراجعة، التتبع وبناء الزوايا',
+            detail: week1FocusByBottleneck[input.bottleneck].ar,
+          },
+          {
+            phase: 'الأيام 8–20',
+            title: 'اختبارات A/B وتحسين التحويل',
+            detail:
+              'إطلاق مصفوفة اختبار إبداعي منظمة، إيقاف الإعلانات ضعيفة العائد خلال 72 ساعة، وتوجيه الميزانية للفائز فقط.',
+          },
+          {
+            phase: 'الأيام 21–30',
+            title: 'التوسّع المدروس وإعادة الاستهداف',
+            detail:
+              'تفعيل حملات Retargeting للمهتمين وزيادة الإنفاق التدريجي على الإعلانات المثبتة مع تقرير أرقام أسبوعي واضح.',
+          },
+        ]
+      : [
+          {
+            phase: 'Days 1–7',
+            title: 'Audit, Tracking & Hook Architecture',
+            detail: week1FocusByBottleneck[input.bottleneck].en,
+          },
+          {
+            phase: 'Days 8–20',
+            title: 'Structured A/B Creative Testing',
+            detail:
+              'Launch disciplined creative splits, cut underperforming ads within 72 hours, and reallocate budget to proven winners.',
+          },
+          {
+            phase: 'Days 21–30',
+            title: 'Profitable Scaling & Retargeting',
+            detail:
+              'Activate warm retargeting layers and step up winning campaign budgets backed by transparent weekly reporting.',
+          },
+        ];
+
+  const whatsAppMessage =
+    lang === 'ar'
+      ? `أهلاً إسلام، عملت تشخيص البراند على موقعك:\n• الهدف: ${goalName}\n• السوق: ${marketName}\n• الميزانية المقترحة: ${budgetLabel}\n• التحدي الحالي: ${bottleneckName}\nحابب نبدأ خطة الـ 30 يوم.`
+      : `Hi Islam, I completed the brand diagnostic on your site:\n• Goal: ${goalName}\n• Market: ${marketName}\n• Monthly Budget: ${budgetLabel}\n• Key Challenge: ${bottleneckName}\nLet's map out our 30-day launch plan.`;
+
+  return {
+    headline,
+    recommendedChannels: channelsByGoal[input.goal],
+    budgetLabel,
+    primaryKpi: primaryKpiByGoal[input.goal][lang],
+    roadmap,
+    whatsAppMessage,
+  };
 }
 
 const AR_MONTHS = [
@@ -235,29 +441,36 @@ export function getAvailabilityText(lang: Lang, date: Date = new Date()): string
   return `Available for 2 new projects in ${EN_MONTHS[monthIdx]}`;
 }
 
+/**
+ * Rich deterministic Arabic/English intent engine for the Hybrid Quick Pitch Assistant.
+ * Guarantees 100% accurate, zero-error responses on static GitHub Pages whenever /api/pitch is unavailable.
+ */
 export function matchPitchAssistantAnswer(
   query: string,
   lang: Lang
 ): { answer: string; topicLabel: string } {
   const q = query.trim().toLowerCase();
 
-  const isBudget = /ميزاني|سعر|تكلف|كام|budget|cost|price|minimum|retainer|spend/.test(q);
-  const isMarket = /سعودي|خليج|مصر|دبي|كويت|قطر|ksa|saudi|gcc|gulf|egypt|remote/.test(q);
-  const isEvent = /فعالي|ايفنت|مؤتمر|قمة|event|summit|expo|eventocity|tofas/.test(q);
-  const isRoas = /roas|عائد|مبيعات|نتائج|ضمان|30x|results|sales|leads/.test(q);
-  const isSpeed = /وقت|مدة|امتى|نبدأ|launch|fast|timeline|start|days/.test(q);
+  const isBudget = /ميزاني|سعر|تكلف|كام|باقة|أسعار|اسعار|budget|cost|price|minimum|retainer|spend|fee/.test(q);
+  const isMarket = /سعودي|خليج|مصر|دبي|كويت|قطر|امارات|إمارات|ksa|saudi|gcc|gulf|egypt|kuwait|uae|remote/.test(q);
+  const isEvent = /فعالي|ايفنت|إيفنت|مؤتمر|قمة|معرض|تنظيم|event|summit|expo|eventocity|tofas|sprex/.test(q);
+  const isRoas = /roas|عائد|مبيعات|نتائج|ضمان|30x|أرقام|ارقام|results|sales|leads|luxer|bsmart|b-smart/.test(q);
+  const isSpeed = /وقت|مدة|امتى|إمتى|نبدأ|تجهيز|launch|fast|timeline|start|days|week/.test(q);
+  const isCaseStudy = /وودي|woody|الشيبى|الشيبي|sheby|شاورما|shawerma|فليفر|flavor|المتوكل|as international|نموذج|أعمال|اعمال|portfolio|case/.test(q);
+  const isServices = /خدم|سوشيال|تصوير|تغليف|موقع|مواقع|براند|لوجو|هوية|service|social|photo|packaging|website|brand|media kit|pdf|cv/.test(q);
+  const isContact = /تواصل|واتساب|رقم|ايميل|إيميل|موبايل|whatsapp|phone|email|contact|call/.test(q);
 
   if (isBudget) {
     return lang === 'ar'
       ? {
           topicLabel: 'الميزانية الإعلانية والتسعير',
           answer:
-            'نقدر نبدأ من 15,000 ج.م شهريًا في مصر أو $500–$1,000 في الخليج لاختبار النتائج وبناء قاعدة بيانات قوية. بعد أول أسبوعين بنوسّع الإنفاق تدريجيًا على الإعلانات الكسبانة فقط.',
+            'في مصر بنبدأ عادة من 15,000 ج.م شهريًا، وفي السعودية والخليج من $500 إلى $1,000 لاختبار الزوايا وبناء داتا نظيفة (مع خبرة إدارة ميزانيات توصل لـ 150 ألف ج.م/شهر للبراند). بعدها بنوسّع الإنفاق على الإعلانات الكسبانة فقط.',
         }
       : {
           topicLabel: 'Minimum Budget & Pricing',
           answer:
-            'Campaigns typically start from EGP 15,000/mo in Egypt or $500–$1,000/mo in the GCC to gather clean algorithm data. Once winning creatives validate, we scale spend profitably.',
+            'Campaigns typically start from EGP 15,000/mo in Egypt or $500–$1,000/mo across KSA & the GCC to validate winning hooks (scaling up to EGP 150K/mo per brand). Once winning creatives prove ROAS, we scale spend profitably.',
         };
   }
 
@@ -266,12 +479,12 @@ export function matchPitchAssistantAnswer(
       ? {
           topicLabel: 'العمل في مصر والسعودية والخليج',
           answer:
-            'أيوة، بشتغل بشكل يومي مع براندات في مصر والسعودية والكويت والخليج منذ 2021 بعائد وصل لـ 8x ROAS. كل سوق ليه لهجته وتسعيره وسلوك الشراء الخاص بيه وبنبني الإعلانات على أساسه.',
+            'أيوة — اشتغلت مع أكتر من 40+ براند في مصر والخليج منذ 2021 (منهم Help2 وAS International وNile Eagle وGift & Toys وCrazy Toys و360 Ballons وParty وLabor Union في الخليج) بعائد فريلانس وصل لـ 8x ROAS، وبنصيغ الرسالة الإعلانية بلهجة وسلوك الشراء الخاص بكل سوق.',
         }
       : {
           topicLabel: 'Egypt, KSA & GCC Markets',
           answer:
-            'Yes — I manage campaigns across Egypt, Saudi Arabia, Kuwait, and the wider GCC since 2021 with up to 8x freelance ROAS. Every funnel is localized for dialect, pricing, and buying behavior.',
+            'Yes — I have partnered with 40+ brands across Egypt and the GCC since 2021 (including GCC brands like AS International, Help2, Nile Eagle, Gift & Toys, Crazy Toys, and 360 Ballons) delivering up to 8x freelance ROAS with localized messaging.',
         };
   }
 
@@ -280,12 +493,26 @@ export function matchPitchAssistantAnswer(
       ? {
           topicLabel: 'تشغيل وإنتاج الفعاليات',
           answer:
-            'من 2022 بقود تشغيل قمم وحفلات ومعارض كبرى على مستوى الجمهورية مع Eventocity ووكالات شريكة (زي قمم Business Empowerment وحفلات TOFAS). بنمسك التخطيط الميداني، توجيه الفرق، وإدارة الأزمات لحظة بلحظة.',
+            'من 2022 بقود تشغيل قمم وحفلات ومعارض كبرى على مستوى محافظات مصر مع Eventocity ووكالات شريكة — أبرزها قمم Business Empowerment، وحفلات تكريم TOFAS مع مؤسسة SPREX اليابانية والمديريات التعليمية، ومعارض ABC Career وTMC Vol. 2 وCreatives X.',
         }
       : {
           topicLabel: 'Live Event Operations',
           answer:
-            'Since 2022 I lead nationwide summits, expos, and TOFAS ceremonies with Eventocity and partner agencies. Scope covers full floor operations, crew command, and live crisis control.',
+            'Since 2022 I lead nationwide summits, expos, and ceremonies with Eventocity and partner agencies — including Business Empowerment Summits, TOFAS ceremonies with the Japanese SPREX Foundation, and ABC Career / TMC Vol. 2 / Creatives X expos.',
+        };
+  }
+
+  if (isCaseStudy) {
+    return lang === 'ar'
+      ? {
+          topicLabel: 'أبرز نماذج الشغل بالأرقام',
+          answer:
+            'من أبرز الأرقام الموثّقة في المعرض: حملة 100 ألف حققت +3 مليون جنيه (30x ROAS)، وحلواني الشيبى (3,400+ محادثة مبيعات بتكلفة تبدأ من 0.74 ج.م)، ووودي للمطابخ (758 ألف وصول بتكلفة 2.54 ج.م/ألف)، وملك الشاورما (60,777+ تفاعل بتكلفة 0.011 ج.م). تقدر تفتح أي مشروع وتنسخ رابطه مباشرة.',
+        }
+      : {
+          topicLabel: 'Verified Case Studies',
+          answer:
+            'Standout verified results include: 30x ROAS (EGP 100K spend returning EGP 3M+), El Sheby Patisserie (3,400+ sales messages from EGP 0.74), Woody Kitchens (758K+ reach at EGP 2.54 CPM), and King Shawerma (60,777+ engagements at EGP 0.011). You can open any project and copy its direct link.',
         };
   }
 
@@ -294,12 +521,26 @@ export function matchPitchAssistantAnswer(
       ? {
           topicLabel: 'تحقيق عائد إعلاني حقيقي',
           answer:
-            'النتائج زي 30x ROAS بتيجي من ربط الاستراتيجية البيعية، التوجيه الإبداعي، وتتبع Pixel/GA4 مع اختبارات A/B أسبوعية. بنقيس كل جنيه بيتصرف ونوقف الخسران فورًا.',
+            'النتائج زي 30x ROAS (حملة 100 ألف حققت +3 مليون) وتحسين أداء الحملات بنسبة +40% بتيجي من ربط الإخراج الإبداعي البيعي بتتبع Pixel وGA4 واختبارات A/B أسبوعية. بنوقف الخسران سريعًا ونضاعف الإنفاق على الفائز فقط.',
         }
       : {
           topicLabel: 'Verified ROAS & Results',
           answer:
-            'Peak returns like 30x ROAS come from pairing strong commercial creative with Pixel/GA4 tracking and weekly A/B iteration. We cut wasted spend fast and double down on winning hooks.',
+            'Peak returns like 30x ROAS (EGP 100K generating EGP 3M+) and +40% efficiency lifts come from pairing commercial creative with clean Pixel/GA4 tracking and weekly A/B iteration. We cut wasted spend fast and scale winning hooks.',
+        };
+  }
+
+  if (isServices) {
+    return lang === 'ar'
+      ? {
+          topicLabel: 'الخدمات والملف التعريفي',
+          answer:
+            'بقدّم 8 خدمات متكاملة: شراء الإعلانات (Meta/TikTok/Google)، استراتيجية ومحتوى السوشيال، الإخراج الإبداعي، البراندينج، إشراف التصوير، الطباعة والتغليف، المواقع التعريفية والمتاجر، وتشغيل الفعاليات الكبرى. وتقدر تحمّل الـ Media Kit PDF فورًا من الشريط السفلي.',
+        }
+      : {
+          topicLabel: 'Services & Media Kit',
+          answer:
+            'I cover 8 integrated capabilities: Performance Media Buying (Meta/TikTok/Google), Social Strategy, Creative Direction, Branding, Photography Direction, Packaging, Websites, and Live Event Operations. You can export the bilingual Media Kit PDF directly from the bottom dock.',
         };
   }
 
@@ -308,12 +549,26 @@ export function matchPitchAssistantAnswer(
       ? {
           topicLabel: 'مدة التجهيز والانطلاق',
           answer:
-            'بنراجع الحساب والبيكسل وخطة الإعلانات خلال 48–72 ساعة، وتنطلق أول حملة منظمة في أقل من أسبوع. ابعتلي نشاطك على واتساب وهبعتلك خطة مبدئية النهاردة.',
+            'خلال 48–72 ساعة بنراجع الحساب والبيكسل وخطة المحتوى والعرض، وبتنطلق أول حملة فعلية خلال أقل من أسبوع بتقارير واضحة. جرب أداة تشخيص البراند في الصفحة أو ابعتلي على واتساب للبدء فورًا.',
         }
       : {
           topicLabel: 'Launch Timeline',
           answer:
-            'Account audit, Pixel setup, and creative roadmap wrap within 48–72 hours, with live campaigns launching in under a week. Message me your brand on WhatsApp for a fast action plan.',
+            'Account audit, Pixel verification, and creative roadmap complete in 48–72 hours, with structured live campaigns launching in under a week. Try the 30-second Brand Diagnostic or message me on WhatsApp to kick off.',
+        };
+  }
+
+  if (isContact) {
+    return lang === 'ar'
+      ? {
+          topicLabel: 'التواصل المباشر',
+          answer:
+            'أسرع طريقة للتواصل هي واتساب المباشر على 01021252183 أو البريد islamsaeidahmed@gmail.com. ابعتلي اسم براندك، السوق المستهدف، والهدف وهرد عليك بنفس اليوم بخطوات عملية واضحة.',
+        }
+      : {
+          topicLabel: 'Direct Contact',
+          answer:
+            'The fastest channel is WhatsApp (+201021252183) or email at islamsaeidahmed@gmail.com. Share your brand, market, and goal and I will reply the same day with clear next steps.',
         };
   }
 
@@ -321,11 +576,11 @@ export function matchPitchAssistantAnswer(
     ? {
         topicLabel: query.trim() || 'استشارة سريعة للبراند',
         answer:
-          'سؤال ممتاز — عشان أديك رقم وخطة دقيقة تناسب نشاطك وميزانيتك، ابعتلي تفاصيل براندك مباشرة على واتساب وهرد عليك بنفس اليوم بخطوات عملية واضحة.',
+          'سؤال ممتاز — عشان أديك رقم وخطة دقيقة تناسب نشاطك وميزانيتك (سواء في مصر أو السعودية والخليج)، جرب أداة تشخيص البراند في الصفحة أو ابعتلي تفاصيل براندك على واتساب وهرد عليك بنفس اليوم بخطوات عملية واضحة.',
       }
     : {
         topicLabel: query.trim() || 'Quick Brand Consultation',
         answer:
-          'Great question — to give you an accurate roadmap for your niche and budget, send your brand details on WhatsApp and I will reply the same day with concrete next steps.',
+          'Great question — to map out an accurate plan for your niche and budget across Egypt or the GCC, run the 30-second Brand Diagnostic on this page or message me on WhatsApp for same-day actionable next steps.',
       };
 }

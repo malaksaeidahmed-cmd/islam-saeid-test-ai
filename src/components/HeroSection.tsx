@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
-import { ArrowDownLeft, ArrowDownRight } from 'lucide-react';
+import { ArrowDownLeft, ArrowDownRight, FileText } from 'lucide-react';
 import { SOCIAL_LINKS, UI_COPY, type Lang } from '../data/content';
 import {
   buildWhatsAppUrl,
@@ -13,11 +13,12 @@ import { MagneticButton } from './MagneticButton';
 
 interface HeroSectionProps {
   lang: Lang;
+  onDownloadMediaKit: () => void;
 }
 
 const EXPO_OUT = [0.16, 1, 0.3, 1] as const;
 
-export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
+export const HeroSection: React.FC<HeroSectionProps> = ({ lang, onDownloadMediaKit }) => {
   const isRtl = lang === 'ar';
   const prefersReducedMotion = useReducedMotion();
 
@@ -66,18 +67,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
       <div className="relative max-w-[1220px] mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
         {/* Editorial Column — Immediate masked staggered text reveal */}
         <div className="lg:col-span-7 flex flex-col items-start">
-          {/* Live Availability Status Strip (Dynamic Current Month + Pulsing Brand Dot) */}
+          {/* Dynamic Current-Month Availability Strip (Clean editorial border, no pulsing dot) */}
           <motion.div
             initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0, ease: EXPO_OUT }}
             data-testid="live-availability-status"
-            className="mb-4 inline-flex items-center gap-2.5 rounded-full bg-[#18191C] border border-[#FF3B9A]/35 px-3.5 py-1.5 text-xs sm:text-sm font-bold text-[#F5F5F7]"
+            className="mb-4 inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#F5F5F7] border-s-2 border-[#FF3B9A] ps-3 py-0.5"
           >
-            <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF3B9A] opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF3B9A]" />
-            </span>
             <span>{availabilityLabel}</span>
           </motion.div>
 
@@ -205,6 +202,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
               <LinkedInIcon className="w-4 h-4 text-[#FF3B9A]" />
               <span>LinkedIn</span>
             </a>
+
+            <button
+              type="button"
+              data-testid="hero-mediakit-btn"
+              onClick={() => {
+                playMicroSound('tap');
+                onDownloadMediaKit();
+              }}
+              className="h-11 px-4 rounded-lg bg-[#18191C] border border-white/[0.1] hover:border-[#FF9E1B] text-[#F5F5F7] hover:text-[#FF9E1B] inline-flex items-center gap-2 text-sm font-bold transition-colors duration-200 cursor-pointer"
+            >
+              <FileText className="w-4 h-4 text-[#FF9E1B]" aria-hidden="true" />
+              <span>{lang === 'ar' ? 'ملف Media Kit PDF' : 'Media Kit PDF'}</span>
+            </button>
           </motion.div>
         </div>
 

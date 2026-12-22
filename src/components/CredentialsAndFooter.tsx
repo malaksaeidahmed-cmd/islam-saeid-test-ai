@@ -1,6 +1,5 @@
 import React from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowUp, Check, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowUp, Check, FileText, Mail, MapPin, Phone } from 'lucide-react';
 import {
   CERTIFICATIONS,
   DAILY_TOOLS,
@@ -16,12 +15,13 @@ import { playMicroSound } from '../utils/sound';
 
 interface CredentialsAndFooterProps {
   lang: Lang;
-  pastHero: boolean;
+  onDownloadMediaKit: () => void;
 }
 
-export const CredentialsAndFooter: React.FC<CredentialsAndFooterProps> = ({ lang, pastHero }) => {
-  const prefersReducedMotion = useReducedMotion();
-
+export const CredentialsAndFooter: React.FC<CredentialsAndFooterProps> = ({
+  lang,
+  onDownloadMediaKit,
+}) => {
   return (
     <>
       {/* Certifications & Daily Tools Strip */}
@@ -98,12 +98,9 @@ export const CredentialsAndFooter: React.FC<CredentialsAndFooterProps> = ({ lang
                 {UI_COPY.contact.subtitle[lang]}
               </p>
 
-              {/* Unified Direct CTAs (No complex forms or friction) */}
+              {/* Unified Direct CTAs (1 Primary WhatsApp CTA + Secondary Email & Media Kit PDF) */}
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                <div
-                  data-cursor="magnetic"
-                  onClick={() => playMicroSound('open')}
-                >
+                <div data-cursor="magnetic" onClick={() => playMicroSound('open')}>
                   <MagneticButton
                     href={buildWhatsAppUrl(
                       getContextualWhatsAppMessage(lang, { source: 'contact' })
@@ -119,11 +116,24 @@ export const CredentialsAndFooter: React.FC<CredentialsAndFooterProps> = ({ lang
 
                 <a
                   href={`mailto:${SOCIAL_LINKS.email}`}
-                  className="h-13 px-7 rounded-xl border border-white/[0.12] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] font-bold text-base inline-flex items-center justify-center gap-2 transition-colors duration-200 whitespace-nowrap"
+                  className="h-13 px-6 rounded-xl border border-white/[0.12] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] font-bold text-base inline-flex items-center justify-center gap-2 transition-colors duration-200 whitespace-nowrap"
                 >
                   <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{UI_COPY.contact.emailCta[lang]}</span>
                 </a>
+
+                <button
+                  type="button"
+                  data-testid="contact-mediakit-btn"
+                  onClick={() => {
+                    playMicroSound('tap');
+                    onDownloadMediaKit();
+                  }}
+                  className="h-13 px-6 rounded-xl border border-white/[0.12] hover:border-[#FF9E1B] text-[#F5F5F7] hover:text-[#FF9E1B] font-bold text-base inline-flex items-center justify-center gap-2 transition-colors duration-200 whitespace-nowrap cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-[#FF9E1B] shrink-0" aria-hidden="true" />
+                  <span>{lang === 'ar' ? 'تحميل Media Kit PDF' : 'Download Media Kit PDF'}</span>
+                </button>
               </div>
             </div>
 
@@ -184,8 +194,8 @@ export const CredentialsAndFooter: React.FC<CredentialsAndFooterProps> = ({ lang
         </div>
       </section>
 
-      {/* Quiet Editorial Footer with Official Brand Logo */}
-      <footer className="border-t border-white/[0.06] bg-[#0D0E10] pt-8 pb-24">
+      {/* Quiet Editorial Footer with Bottom Clearance for Unified Floating Dock */}
+      <footer className="border-t border-white/[0.06] bg-[#0D0E10] pt-8 pb-28">
         <div className="max-w-[1220px] mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-5">
           <div className="flex items-center gap-3 text-sm text-[#9CA3AF]">
             <img
@@ -245,31 +255,6 @@ export const CredentialsAndFooter: React.FC<CredentialsAndFooterProps> = ({ lang
           </div>
         </div>
       </footer>
-
-      {/* Floating Quick-Access WhatsApp Button — Appears ONLY after scrolling past Hero */}
-      <AnimatePresence>
-        {pastHero && (
-          <motion.a
-            data-testid="floating-whatsapp-btn"
-            data-cursor="magnetic"
-            href={buildWhatsAppUrl(
-              getContextualWhatsAppMessage(lang, { source: 'floating' })
-            )}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={UI_COPY.contact.primaryCta[lang]}
-            onClick={() => playMicroSound('open')}
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.88 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.9 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed bottom-5 end-5 z-40 h-12 px-4 rounded-full bg-brand-gradient hover:brightness-110 text-white shadow-xl shadow-[#F20089]/30 inline-flex items-center justify-center gap-2 font-extrabold text-sm transition-transform duration-150 hover:scale-105"
-          >
-            <WhatsAppIcon className="w-5 h-5 shrink-0" />
-            <span className="hidden sm:inline">{UI_COPY.contact.primaryCta[lang]}</span>
-          </motion.a>
-        )}
-      </AnimatePresence>
     </>
   );
 };

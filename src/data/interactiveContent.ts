@@ -1,5 +1,11 @@
-import type { BilingualText } from './content';
-import type { RoiIndustryId } from '../utils/conversion';
+import type { BilingualText, WorkItem } from './content';
+import type {
+  DiagnosticBottleneckId,
+  DiagnosticBudgetId,
+  DiagnosticGoalId,
+  DiagnosticMarketId,
+  RoiIndustryId,
+} from '../utils/conversion';
 
 export interface BeforeAfterStudy {
   id: string;
@@ -18,6 +24,27 @@ export interface PitchFaqItem {
   id: string;
   question: BilingualText;
   answer: BilingualText;
+}
+
+export interface WorkDeepDive {
+  challenge: BilingualText;
+  strategy: BilingualText;
+  deliverables: BilingualText;
+}
+
+export interface EventOpsMetric {
+  id: string;
+  value: BilingualText;
+  label: BilingualText;
+  detail: BilingualText;
+}
+
+export interface EventOpsCapability {
+  id: string;
+  tab: BilingualText;
+  title: BilingualText;
+  summary: BilingualText;
+  bullets: BilingualText[];
 }
 
 export const BEFORE_AFTER_STUDIES: BeforeAfterStudy[] = [
@@ -113,6 +140,87 @@ export const ROI_INDUSTRIES: Array<{
   },
 ];
 
+export const DIAGNOSTIC_GOALS: Array<{
+  id: DiagnosticGoalId;
+  label: BilingualText;
+  hint: BilingualText;
+}> = [
+  {
+    id: 'sales',
+    label: { ar: 'مبيعات متجر إلكتروني', en: 'E-Commerce Sales' },
+    hint: { ar: 'رفع الـ ROAS وطلبات الموقع', en: 'Scale ROAS & online orders' },
+  },
+  {
+    id: 'messages',
+    label: { ar: 'رسائل ومحادثات مبيعات', en: 'Direct Sales Chats' },
+    hint: { ar: 'واتساب وماسنجر بأقل تكلفة', en: 'Low-cost WhatsApp & DM orders' },
+  },
+  {
+    id: 'leads',
+    label: { ar: 'عملاء High-Ticket', en: 'High-Ticket Leads' },
+    hint: { ar: 'عقارات، عيادات، وتشطيبات', en: 'Real estate, clinics & B2B' },
+  },
+  {
+    id: 'launch',
+    label: { ar: 'إطلاق براند أو فرع', en: 'Brand / Branch Launch' },
+    hint: { ar: 'انتشار سريع وحجز طلبات', en: 'Rapid reach & launch buzz' },
+  },
+];
+
+export const DIAGNOSTIC_MARKETS: Array<{
+  id: DiagnosticMarketId;
+  label: BilingualText;
+  currencyHint: string;
+}> = [
+  { id: 'egypt', label: { ar: 'مصر', en: 'Egypt' }, currencyHint: 'EGP' },
+  { id: 'ksa', label: { ar: 'السعودية', en: 'Saudi Arabia' }, currencyHint: 'SAR' },
+  { id: 'gcc', label: { ar: 'الخليج (GCC)', en: 'GCC Markets' }, currencyHint: 'USD / KWD' },
+];
+
+export const DIAGNOSTIC_BUDGETS: Array<{
+  id: DiagnosticBudgetId;
+  label: BilingualText;
+  rangeByMarket: Record<DiagnosticMarketId, BilingualText>;
+}> = [
+  {
+    id: 'starter',
+    label: { ar: 'بداية واختبار', en: 'Launch & Test' },
+    rangeByMarket: {
+      egypt: { ar: '15–40 ألف ج.م', en: 'EGP 15K–40K' },
+      ksa: { ar: '3–8 آلاف ر.س', en: 'SAR 3K–8K' },
+      gcc: { ar: '$500–$1,500', en: '$500–$1,500' },
+    },
+  },
+  {
+    id: 'growth',
+    label: { ar: 'نمو وتوسّع', en: 'Growth Stage' },
+    rangeByMarket: {
+      egypt: { ar: '40–100 ألف ج.م', en: 'EGP 40K–100K' },
+      ksa: { ar: '8–20 ألف ر.س', en: 'SAR 8K–20K' },
+      gcc: { ar: '$1,500–$5,000', en: '$1.5K–$5K' },
+    },
+  },
+  {
+    id: 'scale',
+    label: { ar: 'توسّع قوي (Scale)', en: 'Aggressive Scale' },
+    rangeByMarket: {
+      egypt: { ar: '+100 ألف ج.م', en: 'EGP 100K+' },
+      ksa: { ar: '+20 ألف ر.س', en: 'SAR 20K+' },
+      gcc: { ar: '+$5,000', en: '$5,000+' },
+    },
+  },
+];
+
+export const DIAGNOSTIC_BOTTLENECKS: Array<{
+  id: DiagnosticBottleneckId;
+  label: BilingualText;
+}> = [
+  { id: 'cpa', label: { ar: 'تكلفة الإعلانات عالية والعائد ضعيف', en: 'High CPA / Low ROAS' } },
+  { id: 'creative', label: { ar: 'المحتوى والإعلانات لا تجذب الانتباه', en: 'Creatives fail to convert' } },
+  { id: 'tracking', label: { ar: 'مفيش تتبع واضح (Pixel / GA4)', en: 'Missing Pixel / GA4 tracking' } },
+  { id: 'scaling', label: { ar: 'عايز أضاعف الميزانية بدون خسارة العائد', en: 'Need profitable budget scaling' } },
+];
+
 export const PITCH_FAQ_ITEMS: PitchFaqItem[] = [
   {
     id: 'min-budget',
@@ -155,3 +263,239 @@ export const PITCH_FAQ_ITEMS: PitchFaqItem[] = [
     },
   },
 ];
+
+export const EVENT_OPS_METRICS: EventOpsMetric[] = [
+  {
+    id: 'ops-years',
+    value: { ar: '2022 — الآن', en: '2022 — NOW' },
+    label: { ar: 'قيادة تشغيل ميداني مستمرة', en: 'Active Operations Command' },
+    detail: { ar: 'مع Eventocity ووكالات شريكة', en: 'With Eventocity & partner agencies' },
+  },
+  {
+    id: 'ops-geo',
+    value: { ar: 'محافظات مصر', en: 'Nationwide' },
+    label: { ar: 'نطاق تغطية على مستوى الجمهورية', en: 'Multi-Governorate Footprint' },
+    detail: { ar: 'حفلات TOFAS مع SPREX اليابانية', en: 'TOFAS ceremonies with SPREX Japan' },
+  },
+  {
+    id: 'ops-formats',
+    value: { ar: '4 قطاعات كبرى', en: '4 Core Formats' },
+    label: { ar: 'قمم، حفلات، معارض، وإدارة أزمات', en: 'Summits, Ceremonies, Expos & Control' },
+    detail: { ar: 'Business Empowerment · ABC Career · TMC', en: 'Business Empowerment · ABC Career · TMC' },
+  },
+  {
+    id: 'ops-uptime',
+    value: { ar: 'لحظة بلحظة', en: 'Real-Time' },
+    label: { ar: 'استجابة ميدانية وإدارة أزمات', en: 'Live Crisis & Crew Command' },
+    detail: { ar: 'تنسيق المسرح، الحشود، واللوجستيات', en: 'Stage cues, crowd flow & logistics' },
+  },
+];
+
+export const EVENT_OPS_CAPABILITIES: EventOpsCapability[] = [
+  {
+    id: 'planning',
+    tab: { ar: 'التخطيط المسبق', en: 'Pre-Event Ops' },
+    title: { ar: 'هندسة الجدول الزمني ومسارات الفعالية', en: 'Run-of-Show & Venue Engineering' },
+    summary: {
+      ar: 'تحويل خطة الفعالية إلى جدول تشغيل دقيق بالدقيقة يضمن جاهزية المسرح والموردين قبل فتح الأبواب.',
+      en: 'Translating event concepts into minute-by-minute run-of-show schedules with vendor and venue readiness before doors open.',
+    },
+    bullets: [
+      { ar: 'خرائط حركة الحضور ونقاط التسجيل والدخول بدون تكدّس', en: 'Attendee flow mapping & frictionless check-in lanes' },
+      { ar: 'توزيع المهام والمسؤوليات على فرق التنظيم والموردين', en: 'Clear shift briefs & zone ownership for crews and vendors' },
+      { ar: 'خطط بديلة مسبقة للتوقيت، الصوتيات، وجداول المتحدثين', en: 'Pre-built contingencies for schedule shifts, AV & speakers' },
+    ],
+  },
+  {
+    id: 'crowd',
+    tab: { ar: 'المسرح والحشود', en: 'Stage & Crowd' },
+    title: { ar: 'إدارة القاعات عالية الكثافة والمنصات', en: 'High-Density Halls & Stage Execution' },
+    summary: {
+      ar: 'إدارة إيقاع القمم الكبرى وحفلات التكريم ومعارض التوظيف بسلاسة تحافظ على تجربة الضيوف والشركاء.',
+      en: 'Running executive summits, award ceremonies, and high-traffic expos smoothly to protect sponsor and attendee experience.',
+    },
+    bullets: [
+      { ar: 'تنسيق دخول وخروج المتحدثين والشخصيات الرسمية (VIP)', en: 'Speaker greenroom timing & VIP hospitality coordination' },
+      { ar: 'تنظيم أجنحة الشركات وحركة الزوار في معارض التوظيف', en: 'Exhibitor booth operations & high-throughput expo aisles' },
+      { ar: 'مزامنة فرق التصوير والتغطية الإعلامية مع لحظات الذروة', en: 'Syncing media production crews with key stage moments' },
+    ],
+  },
+  {
+    id: 'crew',
+    tab: { ar: 'قيادة الفرق', en: 'Crew Command' },
+    title: { ar: 'توجيه فرق التشغيل الميداني بوضوح', en: 'On-Ground Crew Leadership' },
+    summary: {
+      ar: 'قيادة فرق شبابية وتشغيلية متعددة المناطق بلغة تواصل سريعة ومعايير انضباط موحدة.',
+      en: 'Directing multi-zone field crews with crisp radio/comms protocols and consistent execution standards.',
+    },
+    bullets: [
+      { ar: 'توزيع قادة القطاعات ومتابعة نقاط التماس الحرجة', en: 'Zone lead delegation across every critical touchpoint' },
+      { ar: 'إحاطة ميدانية سريعة قبل الافتتاح ومراجعة فورية بين الجلسات', en: 'Pre-door briefings & rapid inter-session check-ins' },
+      { ar: 'توحيد جودة التنفيذ بين القاهرة والمحافظات في الفعاليات القومية', en: 'Unified delivery standards across Cairo & nationwide governorates' },
+    ],
+  },
+  {
+    id: 'crisis',
+    tab: { ar: 'إدارة الأزمات', en: 'Crisis Control' },
+    title: { ar: 'حلول فورية تحت الضغط بدون تعطّل', en: 'Zero-Friction Live Crisis Response' },
+    summary: {
+      ar: 'ثبات كامل في المواقف المفاجئة — معالجة الأعطال اللوجستية أو تغيّر الجداول خلف الكواليس دون أن يشعر الحضور.',
+      en: 'Calm decision-making under pressure — resolving logistical bottlenecks and schedule surprises backstage invisibly.',
+    },
+    bullets: [
+      { ar: 'قرارات لحظية لإعادة توزيع الحشود أو تعديل ترتيب الفقرات', en: 'Instant crowd rerouting & live agenda rebalancing' },
+      { ar: 'التعامل الهادئ مع ضغط الوفود الرسمية والشركاء الدوليين', en: 'Composed escalation handling with institutional & international partners' },
+      { ar: 'تسليم تقرير ما بعد الفعالية لتطوير الدورات القادمة', en: 'Post-event operational debriefs to sharpen repeat editions' },
+    ],
+  },
+];
+
+const SPECIFIC_WORK_DEEP_DIVES: Record<string, WorkDeepDive> = {
+  'campaigns-woody': {
+    challenge: {
+      ar: 'المنتجات عالية السعر (المطابخ الفاخرة) تحتاج بناء ثقة بصرية ووصول لشريحة تشطيبات دقيقة بدون هدر الميزانية على جمهور غير مؤهل.',
+      en: 'High-ticket luxury kitchens require strong visual trust and affluent homeowner reach without burning ad spend on broad audiences.',
+    },
+    strategy: {
+      ar: 'تحويل جلسة التصوير المعمارية إلى حملات فيديو ووعي متدرجة على ميتا مع استهداف شرائح التشطيبات والعقارات الراقية.',
+      en: 'Turned architectural shoot assets into tiered Meta awareness & ThruPlay video funnels targeting luxury interior buyers.',
+    },
+    deliverables: {
+      ar: 'هيكلة حملات Meta · تحسين CPM وThruPlay · تقارير أداء أسبوعية',
+      en: 'Meta Campaign Architecture · CPM & ThruPlay Optimization · Weekly Reporting',
+    },
+  },
+  'campaigns-king-shawerma': {
+    challenge: {
+      ar: 'منافسة شرسة في قطاع المطاعم السريعة تتطلب إيقاف التمرير فورًا ودفع الطلب المحلي حول الفروع بميزانية محكومة.',
+      en: 'Fierce QSR competition demanded immediate feed-stopping hooks to drive rapid local branch demand on a disciplined budget.',
+    },
+    strategy: {
+      ar: 'ربط عروض تسعير واضحة عالية التباين مع ريلز إعلانية واستهداف جغرافي دقيق حول نطاق الفروع.',
+      en: 'Paired high-contrast combo pricing creatives with fast-paced Reels and tight geo-fencing around branch delivery zones.',
+    },
+    deliverables: {
+      ar: 'إدارة إعلانات Meta · توجيه عروض وريلز · تحفيز التفاعل المحلي',
+      en: 'Meta Paid Social · Offer & Reels Direction · Local Demand Scaling',
+    },
+  },
+  'campaigns-el-sheby': {
+    challenge: {
+      ar: 'المواسم القصيرة (رمضان والعيد والمولد) تشهد ارتفاعًا كبيرًا في تكلفة الإعلانات وتتطلب تحويلًا سريعًا لرسائل وطلبات فعلية.',
+      en: 'Compressed seasonal peaks (Ramadan & Eid) inflate auction CPMs and require immediate conversion into direct sales chats.',
+    },
+    strategy: {
+      ar: 'حملات Click-to-Message مقسمة حسب خطوط المنتجات الموسمية مع اختبار زوايا العرض والخصم يوميًا.',
+      en: 'Segmented Click-to-Message funnels by seasonal product line with daily offer-hook and creative iteration.',
+    },
+    deliverables: {
+      ar: 'قمع رسائل مبيعات · اختبار A/B يومي · تصوير وتصميمات موسمية',
+      en: 'Direct Sales Messaging Funnel · Daily A/B Testing · Seasonal Creatives',
+    },
+  },
+  'website-as-international': {
+    challenge: {
+      ar: 'تقديم كتالوج كبير لمنتجات الحفلات والبالونات في السوق الكويتي بتجربة تصفح وشراء سريعة ثنائية اللغة.',
+      en: 'Structuring a deep party & balloon retail catalog in Kuwait into a fast, intuitive bilingual storefront.',
+    },
+    strategy: {
+      ar: 'تنظيم تصنيفات موسمية واضحة وتسعير بالدينار الكويتي (KWD) مع مسار تصفح مهيّأ لاستقبال ترافيك الحملات المدفوعة.',
+      en: 'Built clean seasonal merchandising categories with KWD pricing and paid-traffic-ready product discovery flows.',
+    },
+    deliverables: {
+      ar: 'تصميم متجر إلكتروني ثنائي اللغة · هيكلة تصنيفات KWD · تهيئة للتحويل',
+      en: 'Bilingual E-Commerce UI · KWD Category Architecture · Conversion Readiness',
+    },
+  },
+};
+
+const CATEGORY_DEEP_DIVE_FALLBACKS: Record<WorkItem['category'], WorkDeepDive> = {
+  campaigns: {
+    challenge: {
+      ar: 'تحقيق أعلى عائد وأقل تكلفة استحواذ في سوق تنافسي مع الحفاظ على جودة العملاء المحتملين.',
+      en: 'Maximize return and lower acquisition costs in a competitive ad auction while protecting lead quality.',
+    },
+    strategy: {
+      ar: 'تقسيم الحملات حسب نية الشراء واختبار زوايا إبداعية متعددة مع تتبع دقيق للنتائج.',
+      en: 'Intent-segmented campaign funnels backed by rapid creative A/B testing and disciplined attribution.',
+    },
+    deliverables: {
+      ar: 'شراء إعلانات Meta/TikTok · اختبارات A/B · تقارير KPI شفافة',
+      en: 'Paid Media Buying · A/B Testing Matrix · Transparent KPI Reporting',
+    },
+  },
+  social: {
+    challenge: {
+      ar: 'توحيد صوت وهوية البراند على السوشيال ميديا لتحويل المتابعين إلى عملاء فعليين وليس مجرد مشاهدات.',
+      en: 'Unify brand voice and feed identity so social attention converts consistently into inquiries and orders.',
+    },
+    strategy: {
+      ar: 'خطة محتوى متوازنة تجمع بين عروض البيع المباشر والمحتوى التفاعلي والتوجيه الفني المتناسق.',
+      en: 'Balanced content calendar uniting direct commercial offers, interactive hooks, and cohesive art direction.',
+    },
+    deliverables: {
+      ar: 'استراتيجية محتوى · توجيه فني للفيد · قوالب عروض عالية التحويل',
+      en: 'Content Strategy · Feed Art Direction · Conversion Offer Templates',
+    },
+  },
+  photo: {
+    challenge: {
+      ar: 'رفع جودة الأصول البصرية للبراند لتعزيز الثقة ومضاعفة معدل النقر (CTR) في الإعلانات والقوائم.',
+      en: 'Elevate commercial visual assets to build instant credibility and lift ad CTR across paid and menu channels.',
+    },
+    strategy: {
+      ar: 'التخطيط المسبق للزوايا والإضاءة والتكوين بما يخدم المقاسات الإعلانية وصفحات المتجر مباشرة.',
+      en: 'Pre-planned lighting, styling, and framing art direction tailored specifically for ad formats and storefronts.',
+    },
+    deliverables: {
+      ar: 'إشراف فني على التصوير · مكتبة أصول جاهزة للإعلانات · تنسيق هوية بصرية',
+      en: 'Photography Art Direction · Ad-Ready Asset Library · Visual Consistency',
+    },
+  },
+  packaging: {
+    challenge: {
+      ar: 'منح المنتج حضورًا مميزًا على الرف وفي يد العميل يعكس قيمة العلامة التجارية ويزيد تكرار الشراء.',
+      en: 'Give the physical product unmistakable shelf and unboxing presence that reinforces brand value and repeat purchase.',
+    },
+    strategy: {
+      ar: 'تطوير منظومة عبوات وليبلات متناسقة بمقاسات طباعة وإنتاج دقيقة جاهزة للمطابع مباشرة.',
+      en: 'Engineered cohesive print-spec packaging and label systems ready for seamless commercial press production.',
+    },
+    deliverables: {
+      ar: 'تصميم عبوات وليبلات · ملفات جاهزة للطباعة · توحيد تجربة العميل',
+      en: 'Packaging & Label Design · Print-Ready Die-Cut Specs · Retail Cohesion',
+    },
+  },
+  websites: {
+    challenge: {
+      ar: 'تحويل الزوار القادمين من الحملات الإعلانية بسرعة إلى تصفح واضح للخدمات أو المنتجات وطلب مباشر.',
+      en: 'Convert paid traffic quickly into clear service/product discovery and direct customer inquiries.',
+    },
+    strategy: {
+      ar: 'تصميم واجهة سريعة ومنظمة تبرز عرض القيمة والمنتجات بأقل احتكاك ممكن على الجوال وسطح المكتب.',
+      en: 'Structured fast, mobile-first web layouts emphasizing value clarity and low-friction conversion paths.',
+    },
+    deliverables: {
+      ar: 'تصميم وتجربة مستخدم UI/UX · هيكلة صفحات تحويل · توافق الجوال',
+      en: 'Conversion UI/UX · Landing Architecture · Mobile-First Experience',
+    },
+  },
+  branding: {
+    challenge: {
+      ar: 'بناء هوية تجارية متماسكة وقابلة للتطبيق عبر الرقمي والمطبوع تمنح البراند تميزًا فوريًا في السوق.',
+      en: 'Craft a scalable visual identity that performs seamlessly across digital ads, signage, and print touchpoints.',
+    },
+    strategy: {
+      ar: 'تأسيس الشعار على شبكة هندسية دقيقة مع نظام ألوان وخطوط وتطبيقات عملية جاهزة للإطلاق.',
+      en: 'Constructed geometric logo grids paired with disciplined color palettes, typography, and real-world applications.',
+    },
+    deliverables: {
+      ar: 'تصميم شعار وهوية بصرية · شبكة هندسية وتطبيقات · دليل ألوان',
+      en: 'Logo & Identity System · Geometric Grid & Mockups · Brand Palette Guide',
+    },
+  },
+};
+
+export function getWorkDeepDive(item: WorkItem): WorkDeepDive {
+  return SPECIFIC_WORK_DEEP_DIVES[item.id] ?? CATEGORY_DEEP_DIVE_FALLBACKS[item.category];
+}

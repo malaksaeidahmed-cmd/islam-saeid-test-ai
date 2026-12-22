@@ -15,6 +15,10 @@ import {
   getContextualWhatsAppMessage,
   matchPitchAssistantAnswer,
 } from '../utils/conversion';
+import {
+  resolveClientGeminiKey,
+  streamDirectGeminiResponse,
+} from '../utils/geminiClient';
 import { playMicroSound } from '../utils/sound';
 import { WhatsAppIcon } from './Icons';
 
@@ -65,10 +69,12 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
   }, []);
 
   /**
-   * True Live Streaming Gemini Assistant with clean static-host fallback:
-   * - Streams tokens live over SSE from /api/pitch (Gemini Interactions API) with a 30s timeout.
-   * - ONLY uses local deterministic answers when deployed on static hosting (404 / 405 HTML page, e.g. GitHub Pages).
-   * - Never aborts prematurely at 3.5s and never masks real server API errors with fake answers.
+   * Hybrid Live Gemini Assistant (GitHub Pages + Express Server):
+   * - On static GitHub Pages builds where VITE_GEMINI_API_KEY is injected at build time,
+   *   streams directly from the Gemini Interactions API with full conversation history.
+   * - On full-stack environments without VITE_GEMINI_API_KEY, streams from server-side /api/pitch.
+   * - Falls back cleanly to deterministic local answers only when no key is available
+   *   or when the static-host API call fails.
    */
   const sendQuestion = async (questionText: string, presetId?: string) => {
     const trimmed = questionText.trim();
@@ -81,6 +87,9 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
     const userMsgId = `u-${Date.now()}`;
     const assistantMsgId = `a-${Date.now() + 1}`;
     const preset = presetId ? PITCH_FAQ_ITEMS.find((item) => item.id === presetId) : undefined;
+    const staticFallbackReply = preset
+      ? preset.answer[lang]
+      : matchPitchAssistantAnswer(trimmed, lang).answer;
 
     const historySnapshot = messages
       .filter((m) => !m.isError && m.text.trim().length > 0)
@@ -104,7 +113,32 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
       );
     };
 
+    const clientApiKey = resolveClientGeminiKey(
+      import.meta.env.VITE_GEMINI_API_KEY as string | undefined
+    );
+
     try {
+      // Path 1: Static GitHub Pages build with VITE_GEMINI_API_KEY configured
+      if (clientApiKey) {
+        try {
+          await streamDirectGeminiResponse({
+            apiKey: clientApiKey,
+            question: trimmed,
+            lang,
+            history: historySnapshot,
+            signal: controller.signal,
+            onDelta: (accumulated) => updateAssistantMsg(accumulated, false),
+          });
+          return;
+        } catch (directErr) {
+          if (abortRef.current !== controller) return;
+          console.warn('[PitchAssistant] Direct Gemini call failed, using safe fallback:', directErr);
+          updateAssistantMsg(staticFallbackReply, false);
+          return;
+        }
+      }
+
+      // Path 2: Full-stack server endpoint (/api/pitch) using server-side GEMINI_API_KEY
       const response = await fetch('/api/pitch', {
         method: 'POST',
         headers: {
@@ -122,21 +156,18 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
 
       const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
 
-      // Detect static hosting (e.g., GitHub Pages returning 404/405 HTML) cleanly
+      // Detect static hosting (e.g., GitHub Pages returning 404/405 HTML when VITE_GEMINI_API_KEY is unset)
       const isStaticHostingUnavailable =
         (response.status === 404 || response.status === 405) &&
         !contentType.includes('application/json') &&
         !contentType.includes('text/event-stream');
 
       if (isStaticHostingUnavailable) {
-        const staticReply = preset
-          ? preset.answer[lang]
-          : matchPitchAssistantAnswer(trimmed, lang).answer;
-        updateAssistantMsg(staticReply, false);
+        updateAssistantMsg(staticFallbackReply, false);
         return;
       }
 
-      // Handle real SSE streaming from Gemini
+      // Handle real SSE streaming from Express /api/pitch
       if (response.ok && contentType.includes('text/event-stream') && response.body) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -210,10 +241,7 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
       }
 
       // Non-JSON / unexpected static proxy response -> static fallback
-      const fallbackReply = preset
-        ? preset.answer[lang]
-        : matchPitchAssistantAnswer(trimmed, lang).answer;
-      updateAssistantMsg(fallbackReply, false);
+      updateAssistantMsg(staticFallbackReply, false);
     } catch (err) {
       if (abortRef.current !== controller) return;
       const isAbort = (err as { name?: string })?.name === 'AbortError';
@@ -245,6 +273,7 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
 
   const handleResetChat = () => {
     abortRef.current?.abort();
+    abortRef.current = null;
     setIsStreaming(false);
     setMessages([]);
     setLastTopic('');

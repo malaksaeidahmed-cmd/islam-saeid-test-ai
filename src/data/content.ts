@@ -156,19 +156,11 @@ export const UI_COPY = {
       en: 'Numbers from real campaigns, not promises',
     },
     clientsLead: {
-      ar: '28 براند وعلامة تجارية اشتغلت معاها في مصر والخليج',
-      en: '28 brands I have partnered with across Egypt & the GCC',
+      ar: 'أكتر من 40+ براند وعلامة تجارية اشتغلت معاها في مصر والخليج',
+      en: '40+ brands I have partnered with across Egypt & the GCC',
     },
-    viewBoardsBtn: {
-      ar: 'عرض جميع الشعارات (28)',
-      en: 'View All 28 Logos',
-    },
-    boardsModalTitle: {
-      ar: 'شعارات العملاء — 28 براند في مصر والخليج',
-      en: 'Client Roster — 28 Brands across Egypt & GCC',
-    },
-    egyptLabel: { ar: 'عملاء مصر', en: 'Egypt Clients' },
-    gulfLabel: { ar: 'عملاء الخليج', en: 'GCC Clients' },
+    egyptLabel: { ar: 'مصر', en: 'Egypt' },
+    gulfLabel: { ar: 'الخليج', en: 'GCC' },
   },
   portfolio: {
     eyebrow: { ar: 'معرض الأعمال الموحد', en: 'Unified Portfolio' },
@@ -363,14 +355,18 @@ export const CLIENT_LOGOS: ClientLogoItem[] = [
   { id: 'brand-18', name: '360 Ballons', image: '/assets/webp/logos/brand-18.webp', region: { ar: 'الخليج', en: 'GCC' }, surface: 'light' },
   { id: 'brand-19', name: 'Gift & Toys', image: '/assets/webp/logos/brand-19.webp', region: { ar: 'الخليج', en: 'GCC' }, surface: 'light' },
   { id: 'brand-20', name: 'Crazy Toys', image: '/assets/webp/logos/brand-20.webp', region: { ar: 'الخليج', en: 'GCC' }, surface: 'light' },
+  { id: 'brand-29', name: 'Help2', image: '/assets/webp/logos/brand-29.webp', region: { ar: 'الخليج', en: 'GCC' }, surface: 'light' },
+  { id: 'brand-30', name: "Party — Let's Party", image: '/assets/webp/logos/brand-30.webp', region: { ar: 'الخليج', en: 'GCC' }, surface: 'light' },
+  { id: 'brand-31', name: 'Labor Union', image: '/assets/webp/logos/brand-31.webp', region: { ar: 'الخليج', en: 'GCC' }, surface: 'light' },
   { id: 'brand-21', name: 'B-smart', image: '/assets/webp/logos/brand-21.webp', region: { ar: 'مصر', en: 'Egypt' }, surface: 'dark' },
   { id: 'brand-22', name: 'Luxer', image: '/assets/webp/logos/brand-22.webp', region: { ar: 'مصر', en: 'Egypt' }, surface: 'dark' },
   { id: 'brand-23', name: 'Anhager Egypt', image: '/assets/webp/logos/brand-23.webp', region: { ar: 'مصر', en: 'Egypt' }, surface: 'light' },
   { id: 'brand-24', name: 'Bubbleino', image: '/assets/webp/logos/brand-24.webp', region: { ar: 'مصر', en: 'Egypt' }, surface: 'light' },
-  { id: 'brand-25', name: 'Barq Delivery', image: '/assets/webp/logos/brand-25.webp', region: { ar: 'الخليج', en: 'GCC' }, surface: 'dark' },
+  { id: 'brand-25', name: 'Barq Delivery', image: '/assets/webp/logos/brand-25.webp', region: { ar: 'مصر', en: 'Egypt' }, surface: 'dark' },
   { id: 'brand-26', name: 'Eventocity', image: '/assets/webp/logos/brand-26.webp', region: { ar: 'مصر', en: 'Egypt' }, surface: 'dark' },
-  { id: 'brand-27', name: 'Talla', image: '/assets/webp/logos/brand-27.webp', region: { ar: 'الخليج', en: 'GCC' }, surface: 'dark' },
-  { id: 'brand-28', name: 'Al Ghanem Real Estate', image: '/assets/webp/logos/brand-28.webp', region: { ar: 'الخليج', en: 'GCC' }, surface: 'light' },
+  { id: 'brand-27', name: 'Talla', image: '/assets/webp/logos/brand-27.webp', region: { ar: 'مصر', en: 'Egypt' }, surface: 'dark' },
+  { id: 'brand-28', name: 'Al Ghanem Real Estate', image: '/assets/webp/logos/brand-28.webp', region: { ar: 'مصر', en: 'Egypt' }, surface: 'light' },
+  { id: 'brand-32', name: 'H2B New Construction', image: '/assets/webp/logos/brand-32.webp', region: { ar: 'مصر', en: 'Egypt' }, surface: 'light' },
 ];
 
 export const CLIENT_BOARDS = [

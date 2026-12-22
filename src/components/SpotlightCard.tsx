@@ -30,7 +30,7 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
     mouseY.set(e.clientY - rect.top);
   };
 
-  const spotlightBg = useMotionTemplate`radial-gradient(280px circle at ${mouseX}px ${mouseY}px, rgba(184, 255, 0, 0.11), transparent 72%)`;
+  const spotlightBg = useMotionTemplate`radial-gradient(280px circle at ${mouseX}px ${mouseY}px, rgba(242, 0, 137, 0.14), transparent 72%)`;
 
   const commonProps = {
     onMouseMove: handleMouseMove,
@@ -42,7 +42,7 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
       setHovered(false);
       onMouseLeaveCard?.();
     },
-    className: `relative overflow-hidden bg-[#18191C] border border-white/[0.06] hover:border-[#B8FF00]/70 transition-colors duration-200 ${className}`,
+    className: `relative overflow-hidden bg-[#18191C] border border-white/[0.06] hover:border-[#FF3B9A]/70 transition-colors duration-200 ${className}`,
   };
 
   const overlay = !prefersReducedMotion && (

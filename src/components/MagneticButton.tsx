@@ -8,6 +8,8 @@ interface MagneticButtonProps {
   ariaLabel?: string;
   className?: string;
   strength?: number;
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>;
+  'data-cursor'?: string;
   children: React.ReactNode;
 }
 
@@ -18,6 +20,8 @@ export const MagneticButton: React.FC<MagneticButtonProps> = ({
   ariaLabel,
   className = '',
   strength = 0.22,
+  onClick,
+  'data-cursor': dataCursor = 'magnetic',
   children,
 }) => {
   const ref = useRef<HTMLAnchorElement | null>(null);
@@ -50,6 +54,8 @@ export const MagneticButton: React.FC<MagneticButtonProps> = ({
       target={target}
       rel={rel}
       aria-label={ariaLabel}
+      data-cursor={dataCursor}
+      onClick={onClick}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       style={prefersReducedMotion ? undefined : { x: springX, y: springY }}

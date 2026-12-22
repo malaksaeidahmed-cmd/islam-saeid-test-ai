@@ -30,13 +30,13 @@ export const JourneyEventsSection: React.FC<JourneyEventsSectionProps> = ({ lang
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start pb-16 border-b border-white/[0.06]">
           <div className="lg:col-span-6">
             <div className="flex items-center gap-3 text-sm font-bold mb-2">
-              <span dir="ltr" className="font-mono text-[#B8FF00] tabular-nums">
+              <span dir="ltr" className="font-mono text-[#FF3B9A] tabular-nums">
                 {UI_COPY.sections.journey}
               </span>
               <span aria-hidden="true" className="text-[#343944]">
                 /
               </span>
-              <span className="text-[#B8FF00] tracking-wide">
+              <span className="text-[#FF3B9A] tracking-wide">
                 {UI_COPY.journey.eyebrow[lang]}
               </span>
             </div>
@@ -56,7 +56,7 @@ export const JourneyEventsSection: React.FC<JourneyEventsSectionProps> = ({ lang
               >
                 <span
                   dir="ltr"
-                  className="text-sm font-mono font-bold text-[#B8FF00] tabular-nums pt-0.5 shrink-0"
+                  className="text-sm font-mono font-bold text-[#FF3B9A] tabular-nums pt-0.5 shrink-0"
                 >
                   0{idx + 1}
                 </span>
@@ -86,14 +86,14 @@ export const JourneyEventsSection: React.FC<JourneyEventsSectionProps> = ({ lang
               className="absolute top-2 bottom-2 start-[11px] w-[2px] bg-white/[0.08]"
             />
 
-            {/* Scroll-linked spring-smoothed lime progress beam */}
+            {/* Scroll-linked spring-smoothed brand gradient progress beam */}
             <motion.div
               aria-hidden="true"
               style={{
                 scaleY: prefersReducedMotion ? 1 : lineScaleY,
                 transformOrigin: 'top',
               }}
-              className="absolute top-2 bottom-2 start-[11px] w-[2px] bg-[#B8FF00]"
+              className="absolute top-2 bottom-2 start-[11px] w-[2px] bg-brand-gradient-vertical"
             />
 
             <ol className="space-y-8">
@@ -111,20 +111,20 @@ export const JourneyEventsSection: React.FC<JourneyEventsSectionProps> = ({ lang
                     aria-hidden="true"
                     className={`absolute top-2 start-0 w-6 h-6 rounded-full border-2 grid place-items-center ${
                       item.current
-                        ? 'bg-[#B8FF00] border-[#B8FF00]'
-                        : 'bg-[#111214] border-[#B8FF00]'
+                        ? 'bg-brand-gradient border-transparent shadow-md shadow-[#F20089]/40'
+                        : 'bg-[#111214] border-[#FF3B9A]'
                     }`}
                   >
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        item.current ? 'bg-[#0A0A0A]' : 'bg-[#B8FF00]'
+                        item.current ? 'bg-white' : 'bg-[#FF3B9A]'
                       }`}
                     />
                   </span>
 
                   <div className="bg-[#18191C] border border-white/[0.06] rounded-2xl p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-start">
                     <div className="lg:col-span-4 space-y-1">
-                      <p className="text-sm font-mono font-bold text-[#B8FF00] tabular-nums">
+                      <p className="text-sm font-mono font-bold text-[#FF3B9A] tabular-nums">
                         {item.period[lang]}
                       </p>
                       <p className="text-xs font-bold text-[#9CA3AF]">{item.highlight[lang]}</p>
@@ -152,7 +152,7 @@ export const JourneyEventsSection: React.FC<JourneyEventsSectionProps> = ({ lang
         <div id="events" className="pt-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center mb-10">
             <div className="lg:col-span-7">
-              <p className="text-sm font-bold text-[#B8FF00] tracking-wide mb-2">
+              <p className="text-sm font-bold text-[#FF3B9A] tracking-wide mb-2">
                 {UI_COPY.events.eyebrow[lang]}
               </p>
               <h3 className="text-2xl sm:text-4xl font-black text-[#F5F5F7] leading-tight text-balance">
@@ -185,7 +185,7 @@ export const JourneyEventsSection: React.FC<JourneyEventsSectionProps> = ({ lang
               >
                 <div>
                   <div className="flex items-center justify-between gap-3 text-xs font-bold">
-                    <span className="text-[#B8FF00]">{ev.tag[lang]}</span>
+                    <span className="text-[#FF3B9A]">{ev.tag[lang]}</span>
                     <span dir="ltr" className="font-mono text-[#737A87] tabular-nums">
                       0{index + 1}
                     </span>

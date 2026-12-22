@@ -16,6 +16,8 @@ import {
   getNextLightboxIndex,
 } from '../utils/portfolio';
 import { LightboxModal } from './LightboxModal';
+import { BeforeAfterShowcase } from './BeforeAfterShowcase';
+import { playMicroSound } from '../utils/sound';
 
 interface PortfolioSectionProps {
   lang: Lang;
@@ -94,7 +96,7 @@ const MockupArtworkFrame: React.FC<{ item: WorkItem; lang: Lang }> = ({ item, la
             dir="ltr"
             className="h-6 px-2.5 flex items-center justify-between border-b border-white/[0.06] bg-[#16191E]"
           >
-            <span className="text-[10px] font-mono font-bold text-[#B8FF00]">ADS MANAGER</span>
+            <span className="text-[10px] font-mono font-bold text-[#FF3B9A]">ADS MANAGER</span>
             <span className="text-[10px] font-mono text-[#737A87]">META · LIVE RESULTS</span>
           </div>
           <div className="aspect-[4/3.6] overflow-hidden bg-[#0B0C0E]">
@@ -135,6 +137,12 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
   const prefersReducedMotion = useReducedMotion();
 
   const counts = useMemo(() => getCategoryCounts(PORTFOLIO_WORKS), []);
+  const globalPositionMap = useMemo(() => {
+    const map = new Map<string, number>();
+    PORTFOLIO_WORKS.forEach((w, idx) => map.set(w.id, idx + 1));
+    return map;
+  }, []);
+
   const visibleWorks = useMemo(
     () => filterWorks(PORTFOLIO_WORKS, activeCategory),
     [activeCategory]
@@ -143,6 +151,7 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
   const handleCategoryChange = (cat: WorkCategory) => {
     setLightboxIndex(null);
     onSelectCategory(cat);
+    playMicroSound('filter');
   };
 
   return (
@@ -151,13 +160,13 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div className="max-w-2xl">
             <div className="flex items-center gap-3 text-sm font-bold mb-2">
-              <span dir="ltr" className="font-mono text-[#B8FF00] tabular-nums">
+              <span dir="ltr" className="font-mono text-[#FF3B9A] tabular-nums">
                 {UI_COPY.sections.portfolio}
               </span>
               <span aria-hidden="true" className="text-[#343944]">
                 /
               </span>
-              <span className="text-[#B8FF00] tracking-wide">
+              <span className="text-[#FF3B9A] tracking-wide">
                 {UI_COPY.portfolio.eyebrow[lang]}
               </span>
             </div>
@@ -180,6 +189,9 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
           </p>
         </div>
 
+        {/* Interactive Before / After Slider for Top 3 Flagship Campaigns */}
+        <BeforeAfterShowcase lang={lang} />
+
         {/* Interactive Filter Tabs with Framer Motion layoutId Sliding Active Pill */}
         <div
           role="group"
@@ -196,7 +208,7 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
                 onClick={() => handleCategoryChange(cat)}
                 className={`relative h-11 px-4 rounded-lg text-sm font-bold inline-flex items-center gap-2 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'text-[#0A0A0A]'
+                    ? 'text-white'
                     : 'bg-[#18191C] border border-white/[0.06] text-[#9CA3AF] hover:text-[#F5F5F7] hover:border-white/[0.15]'
                 }`}
               >
@@ -206,9 +218,9 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
                     transition={
                       prefersReducedMotion
                         ? { duration: 0 }
-                        : { type: 'spring', stiffness: 420, damping: 32 }
+                        : { type: 'spring', stiffness: 460, damping: 34 }
                     }
-                    className="absolute inset-0 rounded-lg bg-[#B8FF00]"
+                    className="absolute inset-0 rounded-lg bg-brand-gradient shadow-md shadow-[#F20089]/25"
                     aria-hidden="true"
                   />
                 )}
@@ -216,7 +228,7 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
                 <span
                   dir="ltr"
                   className={`relative z-10 text-xs font-mono tabular-nums ${
-                    isActive ? 'text-[#0A0A0A]/80' : 'text-[#737A87]'
+                    isActive ? 'text-white/85' : 'text-[#737A87]'
                   }`}
                 >
                   {counts[cat]}
@@ -226,26 +238,30 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
           })}
         </div>
 
-        {/* Unified Portfolio Grid */}
-        <div
+        {/* Unified Portfolio Grid — Smooth GPU fade/translate without expensive 26-card FLIP layout thrashing */}
+        <motion.div
+          key={activeCategory}
           data-testid="portfolio-grid"
+          initial={prefersReducedMotion ? false : { opacity: 0.6, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
         >
           {visibleWorks.map((item, idx) => {
-            const globalPosition = PORTFOLIO_WORKS.findIndex((w) => w.id === item.id) + 1;
+            const globalPosition = globalPositionMap.get(item.id) ?? idx + 1;
             const editorialNo = formatEditorialIndex(globalPosition, PORTFOLIO_WORKS.length);
 
             return (
-              <motion.button
+              <button
                 key={item.id}
-                layout={!prefersReducedMotion}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                 type="button"
-                onClick={() => setLightboxIndex(idx)}
+                data-cursor="view"
+                onClick={() => {
+                  setLightboxIndex(idx);
+                  playMicroSound('open');
+                }}
                 aria-label={`${item.client[lang]} — ${CATEGORY_LABELS[item.category][lang]}`}
-                className="group text-start rounded-2xl overflow-hidden bg-[#18191C] border border-white/[0.06] hover:border-[#B8FF00]/80 transition-colors duration-200 flex flex-col cursor-pointer"
+                className="portfolio-card-perf group text-start rounded-2xl overflow-hidden bg-[#18191C] border border-white/[0.06] hover:border-[#FF3B9A]/80 hover:-translate-y-0.5 transition-[border-color,transform] duration-200 flex flex-col cursor-pointer"
               >
                 {/* Authentic Device / Studio Environment Frame */}
                 <div className="relative w-full overflow-hidden">
@@ -254,7 +270,7 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
                     aria-hidden="true"
                     className="absolute top-3 end-3 w-9 h-9 rounded-lg bg-[#111214]/85 border border-white/[0.12] text-[#F5F5F7] opacity-0 group-hover:opacity-100 transition-opacity duration-200 grid place-items-center"
                   >
-                    <Expand className="w-4 h-4 text-[#B8FF00]" />
+                    <Expand className="w-4 h-4 text-[#FF3B9A]" />
                   </div>
                 </div>
 
@@ -267,13 +283,13 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
                       </span>
                       <span
                         dir="ltr"
-                        className="font-mono font-bold text-[#B8FF00] tabular-nums shrink-0"
+                        className="font-mono font-bold text-[#FF3B9A] tabular-nums shrink-0"
                       >
                         {editorialNo}
                       </span>
                     </div>
 
-                    <h3 className="mt-2 text-lg font-extrabold text-[#F5F5F7] group-hover:text-[#B8FF00] transition-colors duration-200 leading-snug">
+                    <h3 className="mt-2 text-lg font-extrabold text-[#F5F5F7] group-hover:text-[#FF3B9A] transition-colors duration-200 leading-snug">
                       {item.client[lang]}
                     </h3>
                   </div>
@@ -282,10 +298,10 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
                     {item.metric[lang]}
                   </p>
                 </div>
-              </motion.button>
+              </button>
             );
           })}
-        </div>
+        </motion.div>
       </div>
 
       {lightboxIndex !== null && (

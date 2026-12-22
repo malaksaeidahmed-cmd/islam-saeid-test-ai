@@ -2,6 +2,12 @@ import React from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import { ArrowDownLeft, ArrowDownRight } from 'lucide-react';
 import { SOCIAL_LINKS, UI_COPY, type Lang } from '../data/content';
+import {
+  buildWhatsAppUrl,
+  getAvailabilityText,
+  getContextualWhatsAppMessage,
+} from '../utils/conversion';
+import { playMicroSound } from '../utils/sound';
 import { FacebookIcon, InstagramIcon, LinkedInIcon, WhatsAppIcon } from './Icons';
 import { MagneticButton } from './MagneticButton';
 
@@ -19,6 +25,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
   const glowRawY = useMotionValue(0);
   const glowX = useSpring(glowRawX, { stiffness: 120, damping: 24 });
   const glowY = useSpring(glowRawY, { stiffness: 120, damping: 24 });
+
+  const availabilityLabel = getAvailabilityText(lang);
+  const heroWhatsAppUrl = buildWhatsAppUrl(
+    getContextualWhatsAppMessage(lang, { source: 'hero' })
+  );
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     if (prefersReducedMotion) return;
@@ -41,27 +52,42 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
       onMouseLeave={handleHeroMouseLeave}
       className="relative pt-7 pb-12 lg:pt-14 lg:pb-20 overflow-x-clip border-b border-white/[0.06]"
     >
-      {/* Subtle architectural lime wash behind the portrait zone only */}
+      {/* Subtle brand Violet -> Magenta wash behind the portrait zone only */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background: isRtl
-            ? 'radial-gradient(540px 440px at 22% 45%, rgba(184, 255, 0, 0.08), transparent 70%)'
-            : 'radial-gradient(540px 440px at 78% 45%, rgba(184, 255, 0, 0.08), transparent 70%)',
+            ? 'radial-gradient(560px 440px at 22% 45%, rgba(242, 0, 137, 0.12), rgba(124, 0, 255, 0.06) 45%, transparent 72%)'
+            : 'radial-gradient(560px 440px at 78% 45%, rgba(242, 0, 137, 0.12), rgba(124, 0, 255, 0.06) 45%, transparent 72%)',
         }}
       />
 
       <div className="relative max-w-[1220px] mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
         {/* Editorial Column — Immediate masked staggered text reveal */}
         <div className="lg:col-span-7 flex flex-col items-start">
+          {/* Live Availability Status Strip (Dynamic Current Month + Pulsing Brand Dot) */}
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0, ease: EXPO_OUT }}
+            data-testid="live-availability-status"
+            className="mb-4 inline-flex items-center gap-2.5 rounded-full bg-[#18191C] border border-[#FF3B9A]/35 px-3.5 py-1.5 text-xs sm:text-sm font-bold text-[#F5F5F7]"
+          >
+            <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF3B9A] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF3B9A]" />
+            </span>
+            <span>{availabilityLabel}</span>
+          </motion.div>
+
           <motion.div
             initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0, ease: EXPO_OUT }}
+            transition={{ duration: 0.45, delay: 0.05, ease: EXPO_OUT }}
             className="flex flex-wrap items-center gap-3 text-sm font-semibold text-[#9CA3AF] tracking-wide mb-3"
           >
-            <span dir="ltr" className="font-mono font-bold text-[#B8FF00] tabular-nums">
+            <span dir="ltr" className="font-mono font-bold text-[#FF3B9A] tabular-nums">
               {UI_COPY.sections.hero}
             </span>
             <span aria-hidden="true" className="text-[#343944]">
@@ -74,19 +100,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
             <motion.h1
               initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.08, ease: EXPO_OUT }}
+              transition={{ duration: 0.55, delay: 0.1, ease: EXPO_OUT }}
               className="font-black text-[#F5F5F7] leading-[1.06] tracking-tight text-balance"
               style={{ fontSize: 'clamp(2.65rem, 6.2vw, 4.75rem)' }}
             >
               {UI_COPY.hero.firstName[lang]}{' '}
-              <span className="text-[#B8FF00]">{UI_COPY.hero.lastName[lang]}</span>
+              <span className="text-brand-gradient">{UI_COPY.hero.lastName[lang]}</span>
             </motion.h1>
           </div>
 
           <motion.p
             initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.16, ease: EXPO_OUT }}
+            transition={{ duration: 0.5, delay: 0.18, ease: EXPO_OUT }}
             className="mt-3.5 text-sm sm:text-lg font-bold text-[#F5F5F7] tracking-tight font-mono"
           >
             <span dir="ltr" className="inline-block">
@@ -97,7 +123,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
           <motion.p
             initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.24, ease: EXPO_OUT }}
+            transition={{ duration: 0.5, delay: 0.25, ease: EXPO_OUT }}
             className="mt-5 text-base sm:text-lg text-[#9CA3AF] leading-relaxed max-w-[56ch]"
           >
             {UI_COPY.hero.positioning[lang]}
@@ -110,19 +136,26 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
             transition={{ duration: 0.5, delay: 0.32, ease: EXPO_OUT }}
             className="mt-8 flex flex-wrap items-center gap-3.5 w-full sm:w-auto"
           >
-            <MagneticButton
-              href={SOCIAL_LINKS.whatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="h-13 px-7 rounded-xl bg-[#B8FF00] hover:bg-[#CCFF47] text-[#0A0A0A] font-extrabold text-base inline-flex items-center justify-center gap-2.5 transition-colors duration-200 whitespace-nowrap shrink-0 flex-1 sm:flex-initial shadow-lg shadow-[#B8FF00]/10"
+            <div
+              data-cursor="magnetic"
+              className="flex-1 sm:flex-initial flex"
+              onClick={() => playMicroSound('open')}
             >
-              <WhatsAppIcon className="w-5 h-5 shrink-0" />
-              <span>{UI_COPY.hero.primaryCta[lang]}</span>
-            </MagneticButton>
+              <MagneticButton
+                href={heroWhatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full h-13 px-7 rounded-xl bg-brand-gradient hover:brightness-110 text-white font-extrabold text-base inline-flex items-center justify-center gap-2.5 transition-all duration-200 whitespace-nowrap shrink-0 shadow-lg shadow-[#F20089]/25"
+              >
+                <WhatsAppIcon className="w-5 h-5 shrink-0" />
+                <span>{UI_COPY.hero.primaryCta[lang]}</span>
+              </MagneticButton>
+            </div>
 
             <a
               href="#work"
-              className="h-13 px-7 rounded-xl border border-white/[0.12] hover:border-[#B8FF00] text-[#F5F5F7] hover:text-[#B8FF00] font-bold text-base inline-flex items-center justify-center gap-2 transition-colors duration-200 whitespace-nowrap shrink-0 flex-1 sm:flex-initial"
+              onClick={() => playMicroSound('tap')}
+              className="h-13 px-7 rounded-xl border border-white/[0.12] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] font-bold text-base inline-flex items-center justify-center gap-2 transition-colors duration-200 whitespace-nowrap shrink-0 flex-1 sm:flex-initial"
             >
               <span>{UI_COPY.hero.secondaryCta[lang]}</span>
               {isRtl ? (
@@ -145,9 +178,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={lang === 'ar' ? 'إنستجرام إسلام سعيد' : 'Islam Saeid on Instagram'}
-              className="h-11 px-4 rounded-lg bg-[#18191C] border border-white/[0.06] hover:border-[#B8FF00] text-[#9CA3AF] hover:text-[#F5F5F7] inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
+              className="h-11 px-4 rounded-lg bg-[#18191C] border border-white/[0.06] hover:border-[#FF3B9A] text-[#9CA3AF] hover:text-[#F5F5F7] inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
             >
-              <InstagramIcon className="w-4 h-4 text-[#B8FF00]" />
+              <InstagramIcon className="w-4 h-4 text-[#FF3B9A]" />
               <span>{lang === 'ar' ? 'إنستجرام' : 'Instagram'}</span>
             </a>
 
@@ -156,9 +189,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={lang === 'ar' ? 'فيسبوك إسلام سعيد' : 'Islam Saeid on Facebook'}
-              className="h-11 px-4 rounded-lg bg-[#18191C] border border-white/[0.06] hover:border-[#B8FF00] text-[#9CA3AF] hover:text-[#F5F5F7] inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
+              className="h-11 px-4 rounded-lg bg-[#18191C] border border-white/[0.06] hover:border-[#FF3B9A] text-[#9CA3AF] hover:text-[#F5F5F7] inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
             >
-              <FacebookIcon className="w-4 h-4 text-[#B8FF00]" />
+              <FacebookIcon className="w-4 h-4 text-[#FF3B9A]" />
               <span>{lang === 'ar' ? 'فيسبوك' : 'Facebook'}</span>
             </a>
 
@@ -167,28 +200,28 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={lang === 'ar' ? 'لينكدإن إسلام سعيد' : 'Islam Saeid on LinkedIn'}
-              className="h-11 px-4 rounded-lg bg-[#18191C] border border-white/[0.06] hover:border-[#B8FF00] text-[#9CA3AF] hover:text-[#F5F5F7] inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
+              className="h-11 px-4 rounded-lg bg-[#18191C] border border-white/[0.06] hover:border-[#FF3B9A] text-[#9CA3AF] hover:text-[#F5F5F7] inline-flex items-center gap-2 text-sm font-semibold transition-colors duration-200"
             >
-              <LinkedInIcon className="w-4 h-4 text-[#B8FF00]" />
+              <LinkedInIcon className="w-4 h-4 text-[#FF3B9A]" />
               <span>LinkedIn</span>
             </a>
           </motion.div>
         </div>
 
-        {/* Studio Cutout Portrait Column — Subtle 1.04 -> 1.0 scale-in + mouse-tracking parallax glow */}
+        {/* Studio Cutout Portrait Column — Subtle 1.04 -> 1.0 scale-in + mouse-tracking brand glow */}
         <div className="lg:col-span-5 flex justify-center lg:justify-end">
           <div className="relative w-full max-w-[430px] rounded-2xl overflow-hidden bg-[#111214] border border-white/[0.08]">
-            {/* Lightweight mouse-tracking backlit lime halo behind portrait */}
+            {/* Lightweight mouse-tracking backlit Violet -> Magenta -> Amber halo behind portrait */}
             <motion.div
               aria-hidden="true"
               style={prefersReducedMotion ? undefined : { x: glowX, y: glowY }}
-              className="pointer-events-none absolute -inset-8 opacity-80"
+              className="pointer-events-none absolute -inset-8 opacity-90"
             >
               <div
                 className="w-full h-full"
                 style={{
                   background:
-                    'radial-gradient(circle at 50% 42%, rgba(184, 255, 0, 0.2), transparent 60%)',
+                    'radial-gradient(circle at 46% 38%, rgba(242, 0, 137, 0.24), rgba(124, 0, 255, 0.16) 38%, rgba(255, 158, 27, 0.12) 60%, transparent 74%)',
                 }}
               />
             </motion.div>
@@ -219,7 +252,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang }) => {
               </div>
               <div
                 dir="ltr"
-                className="text-2xl sm:text-3xl font-black text-[#B8FF00] font-mono tabular-nums whitespace-nowrap shrink-0"
+                className="text-2xl sm:text-3xl font-black text-brand-gradient font-mono tabular-nums whitespace-nowrap shrink-0"
               >
                 30x ROAS
               </div>

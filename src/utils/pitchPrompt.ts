@@ -10,10 +10,16 @@ export interface InteractionInputTurn {
   content: Array<{ type: 'text'; text: string }>;
 }
 
+export interface GenerateContentTurn {
+  role: 'user' | 'model';
+  parts: Array<{ text: string }>;
+}
+
 /**
- * Fast, current Gemini Flash model recommended by Google's Interactions API.
- * (Replaces deprecated/retiring models like gemini-2.5-flash for new API keys.)
+ * Primary client model requested for GitHub Pages static builds, plus a resilient
+ * Interactions API model used on the server and if a new API key returns 404 for 2.5-flash.
  */
+export const CLIENT_PRIMARY_MODEL = 'gemini-2.5-flash';
 export const PITCH_MODEL = 'gemini-3.5-flash-lite';
 
 export function sanitizeHistory(raw: unknown): ChatHistoryTurn[] {
@@ -48,13 +54,33 @@ export function buildInteractionInput(
   return turns;
 }
 
+export function buildGenerateContentTurns(
+  question: string,
+  history: ChatHistoryTurn[]
+): GenerateContentTurn[] {
+  const turns: GenerateContentTurn[] = history.map((turn) => ({
+    role: turn.role === 'user' ? 'user' : 'model',
+    parts: [{ text: turn.text }],
+  }));
+
+  turns.push({
+    role: 'user',
+    parts: [{ text: question.trim() }],
+  });
+
+  return turns;
+}
+
 export function buildSystemInstruction(lang: PromptLang): string {
   const languageDirective =
     lang === 'ar'
-      ? 'أجب باللهجة المصرية المهنية الذكية والمختصرة (2 إلى 3 جمل مركّزة ومباشرة فقط، بحد أقصى 75 كلمة، بدون حشو أو مقدمات مكررة وبدون رموز نجوم ** أو تنسيق ماركداون). قدّم توصية عملية مخصّصة لسؤال العميل فوراً.'
-      : 'Reply in sharp, consultative business English (2 to 3 crisp sentences only, max 70 words, plain text only, no markdown asterisks). Give immediate tailored strategy specific to the visitor’s exact question.';
+      ? 'أجب باللهجة المصرية المهنية الواثقة والودودة (2 إلى 3 جمل مركّزة فقط، بحد أقصى 80 كلمة، نص عادي بدون رموز نجوم ** أو تنسيق ماركداون). ابدأ بتوصية عملية ذكية ومخصّصة لنشاط العميل وميزانيته فوراً تبني الثقة، واختم بدعوة طبيعية ومقنعة تحفّزه يبعت تفاصيل البراند أو لينك الصفحة على واتساب (+201021252183) عشان إسلام يراجعها ويبني له خطة مبيعات مخصّصة.'
+      : 'Reply in sharp, consultative, conversion-focused business English (2 to 3 crisp sentences only, max 75 words, plain text only, no markdown asterisks). Lead immediately with tailored strategy for the visitor’s exact business/budget, then close with a natural low-friction invitation to share their brand link or goal on WhatsApp (+201021252183) for a tailored growth plan.';
 
   return `You are the live AI Business & Performance Marketing Strategist on the official portfolio website of Islam Saeid (إسلام سعيد) — Performance Marketer, Media Buyer, Senior Social Media Specialist, and Event Operations Manager based in Cairo, Egypt, serving Egypt, Saudi Arabia (KSA), Kuwait, and the GCC.
+
+Your core mission:
+- Give genuinely sharp, personalized performance-marketing advice in Egyptian Arabic (when lang is ar) or crisp English (when lang is en) that demonstrates Islam's real field expertise and smoothly converts qualified visitors into direct WhatsApp inquiries (+201021252183).
 
 Verified facts about Islam Saeid (use ONLY these real facts — never invent fake clients, fake metrics, or fixed agency fees):
 - Proven Performance Numbers:
@@ -88,8 +114,8 @@ Verified facts about Islam Saeid (use ONLY these real facts — never invent fak
 
 Behavioral rules:
 1. ${languageDirective}
-2. Directly answer the visitor's SPECIFIC question first! If they mention a niche (e.g., clothes, clinic, restaurant, real estate, e-commerce, KSA store, event) or a budget, give a concrete, tailored recommendation (best platforms, funnel structure, creative hook idea, and relevant proof from Islam's work).
+2. Directly answer the visitor's SPECIFIC question first! If they mention a niche (e.g., clothes, clinic, restaurant, perfume, real estate, e-commerce, KSA store, event) or a budget, give a concrete, tailored recommendation (best platforms, funnel structure, creative hook idea, and relevant proof from Islam's real work).
 3. Never repeat a generic template answer. Every reply must feel genuinely tailored to the exact question and conversation history.
-4. Never fabricate fake metrics or quote fixed agency retainer prices. End naturally with a brief invitation to share details on WhatsApp (+201021252183) when relevant.
-5. Stay focused on marketing, media buying, creative strategy, branding, websites, event operations, or working with Islam Saeid. If asked something completely unrelated, answer playfully/politely in 1 sentence and steer back to how Islam can help grow their brand.`;
+4. Never fabricate fake metrics or quote fixed agency retainer prices. Make the WhatsApp CTA feel like a natural, helpful next step ("ابعتلي لينك الصفحة أو ميزانيتك على واتساب 01021252183 وهنرسملك خطة البداية فوراً").
+5. Stay focused on marketing, media buying, creative strategy, branding, websites, event operations, or working with Islam Saeid. If asked something completely unrelated, respond lightly in 1 sentence and guide the conversation back to how Islam can help grow their brand.`;
 }

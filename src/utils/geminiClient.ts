@@ -1,5 +1,7 @@
 import {
+  CLIENT_PRIMARY_MODEL,
   PITCH_MODEL,
+  buildGenerateContentTurns,
   buildInteractionInput,
   buildSystemInstruction,
   sanitizeHistory,
@@ -7,8 +9,13 @@ import {
   type PromptLang,
 } from './pitchPrompt';
 
-export const GEMINI_INTERACTIONS_SSE_URL =
-  'https://generativelanguage.googleapis.com/v1beta/interactions?alt=sse';
+export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+
+export function buildModelStreamUrl(model: string = CLIENT_PRIMARY_MODEL): string {
+  return `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+}
+
+export const GEMINI_INTERACTIONS_SSE_URL = `${GEMINI_API_BASE}/interactions?alt=sse`;
 
 const PLACEHOLDER_KEYS = new Set([
   'MY_GEMINI_API_KEY',
@@ -36,6 +43,32 @@ export interface DirectGeminiPayloadOptions {
   model?: string;
 }
 
+/**
+ * Standard Gemini generateContent / streamGenerateContent request body (used with gemini-2.5-flash).
+ */
+export function buildGenerateContentPayload({
+  question,
+  lang,
+  history,
+}: Omit<DirectGeminiPayloadOptions, 'model'>) {
+  const safeHistory = sanitizeHistory(history);
+  return {
+    system_instruction: {
+      parts: [{ text: buildSystemInstruction(lang) }],
+    },
+    contents: buildGenerateContentTurns(question, safeHistory),
+    generationConfig: {
+      maxOutputTokens: 320,
+      thinkingConfig: {
+        thinkingBudget: 0,
+      },
+    },
+  };
+}
+
+/**
+ * Gemini Interactions API request body (used as automatic 404 failover on newer keys with gemini-3.5-flash-lite).
+ */
 export function buildDirectGeminiPayload({
   question,
   lang,
@@ -60,6 +93,52 @@ export interface ParsedSseFrame {
   delta?: string;
   done?: boolean;
   error?: string;
+}
+
+export function parseGenerateContentSseFrame(frame: string): ParsedSseFrame {
+  const dataLines = frame
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim());
+
+  if (dataLines.length === 0) return {};
+
+  const rawJson = dataLines.join('\n');
+  if (!rawJson || rawJson === '[DONE]') return { done: true };
+
+  try {
+    const parsed = JSON.parse(rawJson) as {
+      error?: { message?: string } | string;
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{ text?: string; thought?: boolean }>;
+        };
+        finishReason?: string;
+      }>;
+    };
+
+    if (parsed.error) {
+      const msg =
+        typeof parsed.error === 'string'
+          ? parsed.error
+          : parsed.error.message || 'Gemini stream error';
+      return { error: msg };
+    }
+
+    const parts = parsed.candidates?.[0]?.content?.parts ?? [];
+    const delta = parts
+      .filter((part) => !part.thought && typeof part.text === 'string')
+      .map((part) => part.text as string)
+      .join('');
+
+    if (delta) {
+      return { delta };
+    }
+
+    return {};
+  } catch {
+    return {};
+  }
 }
 
 export function parseInteractionSseFrame(frame: string): ParsedSseFrame {
@@ -107,6 +186,59 @@ export function parseInteractionSseFrame(frame: string): ParsedSseFrame {
   }
 }
 
+async function readSseStream(
+  response: Response,
+  parser: (frame: string) => ParsedSseFrame,
+  onDelta?: (accumulatedText: string) => void
+): Promise<string> {
+  if (!response.body) {
+    throw new Error('Gemini SSE response missing stream body');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let accumulated = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() ?? '';
+
+    for (const frame of frames) {
+      const parsed = parser(frame);
+      if (parsed.error) {
+        throw new Error(parsed.error);
+      }
+      if (parsed.delta) {
+        accumulated += parsed.delta;
+        onDelta?.(accumulated);
+      }
+      if (parsed.done) {
+        const finalText = accumulated.trim();
+        if (finalText) return finalText;
+      }
+    }
+  }
+
+  if (buffer.trim()) {
+    const parsed = parser(buffer);
+    if (parsed.delta) {
+      accumulated += parsed.delta;
+      onDelta?.(accumulated);
+    }
+  }
+
+  const finalText = accumulated.trim();
+  if (!finalText) {
+    throw new Error('Gemini stream returned empty text');
+  }
+  return finalText;
+}
+
 export interface StreamDirectGeminiOptions {
   apiKey: string;
   question: string;
@@ -119,8 +251,10 @@ export interface StreamDirectGeminiOptions {
 }
 
 /**
- * Calls the Gemini Interactions API directly from static hosting (GitHub Pages)
- * using the build-time VITE_GEMINI_API_KEY secret.
+ * Calls the Gemini API directly from static hosting (GitHub Pages) using VITE_GEMINI_API_KEY:
+ * 1. Primary: `gemini-2.5-flash` via `:streamGenerateContent?alt=sse` with full conversation history.
+ * 2. Automatic 404 resilience: if the user's API key is a newer key where `gemini-2.5-flash`
+ *    returns HTTP 404, seamlessly retries with `gemini-3.5-flash-lite` on `/v1beta/interactions?alt=sse`.
  */
 export async function streamDirectGeminiResponse({
   apiKey,
@@ -130,91 +264,99 @@ export async function streamDirectGeminiResponse({
   signal,
   onDelta,
   fetchImpl = fetch,
-  model = PITCH_MODEL,
+  model = CLIENT_PRIMARY_MODEL,
 }: StreamDirectGeminiOptions): Promise<string> {
-  const payload = buildDirectGeminiPayload({ question, lang, history, model });
+  const primaryPayload = buildGenerateContentPayload({ question, lang, history });
 
-  const response = await fetchImpl(GEMINI_INTERACTIONS_SSE_URL, {
+  const primaryRes = await fetchImpl(buildModelStreamUrl(model), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream, application/json',
       'x-goog-api-key': apiKey,
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(primaryPayload),
     signal,
   });
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`Gemini API HTTP ${response.status}${errText ? `: ${errText.slice(0, 160)}` : ''}`);
-  }
-
-  const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-
-  // Handle streaming SSE response
-  if (contentType.includes('text/event-stream') && response.body) {
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let accumulated = '';
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const frames = buffer.split(/\r?\n\r?\n/);
-      buffer = frames.pop() ?? '';
-
-      for (const frame of frames) {
-        const parsed = parseInteractionSseFrame(frame);
-        if (parsed.error) {
-          throw new Error(parsed.error);
-        }
-        if (parsed.delta) {
-          accumulated += parsed.delta;
-          onDelta?.(accumulated);
-        }
-        if (parsed.done) {
-          const finalText = accumulated.trim();
-          if (finalText) return finalText;
-        }
-      }
+  if (primaryRes.ok) {
+    const contentType = (primaryRes.headers.get('content-type') ?? '').toLowerCase();
+    if (contentType.includes('text/event-stream') && primaryRes.body) {
+      return readSseStream(primaryRes, parseGenerateContentSseFrame, onDelta);
     }
 
-    if (buffer.trim()) {
-      const parsed = parseInteractionSseFrame(buffer);
-      if (parsed.delta) {
-        accumulated += parsed.delta;
-        onDelta?.(accumulated);
-      }
-    }
-
-    const finalText = accumulated.trim();
-    if (!finalText) {
-      throw new Error('Gemini stream returned empty text');
-    }
-    return finalText;
-  }
-
-  // Fallback JSON response parsing if not streamed
-  const json = (await response.json()) as {
-    output_text?: string;
-    outputs?: Array<{ type?: string; text?: string }>;
-  };
-  const directText =
-    (typeof json.output_text === 'string' && json.output_text.trim()) ||
-    json.outputs
-      ?.filter((o) => o.type === 'text' && typeof o.text === 'string')
-      .map((o) => o.text)
+    const json = (await primaryRes.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
+    };
+    const text = (json.candidates?.[0]?.content?.parts ?? [])
+      .filter((p) => !p.thought && typeof p.text === 'string')
+      .map((p) => p.text as string)
       .join('')
-      .trim() ||
-    '';
+      .trim();
 
-  if (!directText) {
-    throw new Error('Gemini JSON response returned empty text');
+    if (!text) {
+      throw new Error('Gemini primary JSON response returned empty text');
+    }
+    onDelta?.(text);
+    return text;
   }
-  onDelta?.(directText);
-  return directText;
+
+  // If gemini-2.5-flash returns 404 (newer Google AI Studio keys), seamlessly retry with gemini-3.5-flash-lite
+  if (primaryRes.status === 404 && model !== PITCH_MODEL) {
+    const fallbackPayload = buildDirectGeminiPayload({
+      question,
+      lang,
+      history,
+      model: PITCH_MODEL,
+    });
+
+    const fallbackRes = await fetchImpl(GEMINI_INTERACTIONS_SSE_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream, application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(fallbackPayload),
+      signal,
+    });
+
+    if (!fallbackRes.ok) {
+      const errText = await fallbackRes.text().catch(() => '');
+      throw new Error(
+        `Gemini API HTTP ${fallbackRes.status}${errText ? `: ${errText.slice(0, 160)}` : ''}`
+      );
+    }
+
+    const fbContentType = (fallbackRes.headers.get('content-type') ?? '').toLowerCase();
+    if (fbContentType.includes('text/event-stream') && fallbackRes.body) {
+      return readSseStream(fallbackRes, parseInteractionSseFrame, onDelta);
+    }
+
+    const fbJson = (await fallbackRes.json()) as {
+      output_text?: string;
+      outputs?: Array<{ type?: string; text?: string }>;
+    };
+    const fbText =
+      (typeof fbJson.output_text === 'string' && fbJson.output_text.trim()) ||
+      fbJson.outputs
+        ?.filter((o) => o.type === 'text' && typeof o.text === 'string')
+        .map((o) => o.text)
+        .join('')
+        .trim() ||
+      '';
+
+    if (!fbText) {
+      throw new Error('Gemini fallback JSON response returned empty text');
+    }
+    onDelta?.(fbText);
+    return fbText;
+  }
+
+  const errText = await primaryRes.text().catch(() => '');
+  throw new Error(
+    `Gemini API HTTP ${primaryRes.status}${errText ? `: ${errText.slice(0, 160)}` : ''}`
+  );
 }

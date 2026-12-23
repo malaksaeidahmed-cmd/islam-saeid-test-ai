@@ -12,7 +12,7 @@ interface NavbarProps {
   onToggleLang: () => void;
 }
 
-const SECTION_IDS = ['results', 'work', 'services', 'experience', 'roi-estimator', 'contact'];
+const SECTION_IDS = ['results', 'work', 'services', 'experience', 'roi-estimator', 'diploma', 'contact'];
 
 export const Navbar: React.FC<NavbarProps> = ({ lang, onToggleLang }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -27,6 +27,7 @@ export const Navbar: React.FC<NavbarProps> = ({ lang, onToggleLang }) => {
       { id: 'services', href: '#services', label: UI_COPY.nav.services[lang] },
       { id: 'experience', href: '#experience', label: UI_COPY.nav.experience[lang] },
       { id: 'roi-estimator', href: '#roi-estimator', label: lang === 'ar' ? 'حاسبة العائد' : 'ROI Calculator' },
+      { id: 'diploma', href: '#diploma', label: UI_COPY.nav.diploma[lang] },
       { id: 'contact', href: '#contact', label: UI_COPY.nav.contact[lang] },
     ],
     [lang]
@@ -114,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({ lang, onToggleLang }) => {
         {/* Zone 2: Clean Navigation with Active Section Indicator */}
         <nav
           aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'}
-          className="hidden lg:flex items-center gap-5"
+          className="hidden lg:flex items-center gap-4 xl:gap-5"
         >
           {navItems.map((item) => {
             const isActive = activeSection === item.id;

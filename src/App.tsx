@@ -19,6 +19,7 @@ import { PortfolioSection } from './components/PortfolioSection';
 import { ServicesSection } from './components/ServicesSection';
 import { JourneyEventsSection } from './components/JourneyEventsSection';
 import { RoiEstimatorSection } from './components/RoiEstimatorSection';
+import { DiplomaSection } from './components/DiplomaSection';
 import { CredentialsAndFooter } from './components/CredentialsAndFooter';
 import { UnifiedActionDock } from './components/UnifiedActionDock';
 import { MediaKitPrintSheet } from './components/MediaKitPrintSheet';
@@ -189,6 +190,7 @@ export default function App() {
           />
           <JourneyEventsSection lang={lang} />
           <RoiEstimatorSection lang={lang} />
+          <DiplomaSection lang={lang} />
           <CredentialsAndFooter lang={lang} onDownloadMediaKit={handleOpenMediaKit} />
         </main>
 

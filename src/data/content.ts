@@ -104,6 +104,7 @@ export const UI_COPY = {
     work: { ar: 'الأعمال', en: 'Portfolio' },
     services: { ar: 'الخدمات', en: 'Services' },
     experience: { ar: 'المسار والفعاليات', en: 'Journey & Events' },
+    diploma: { ar: 'الدبلومة', en: 'Diploma' },
     contact: { ar: 'تواصل', en: 'Contact' },
     whatsappCta: { ar: 'كلمني واتساب', en: 'WhatsApp Me' },
     switchLang: { ar: 'EN', en: 'AR' },
@@ -135,6 +136,7 @@ export const UI_COPY = {
       en: 'I turn ad budgets into measurable sales and qualified demand — from content strategy and Meta, TikTok & Google buying to leading live event operations on the ground.',
     },
     primaryCta: { ar: 'كلمني واتساب', en: 'WhatsApp Me' },
+    diplomaCta: { ar: 'قدّم للدبلومة', en: 'Apply for Diploma' },
     secondaryCta: { ar: 'شاهد الأعمال', en: 'View Work' },
     portraitAlt: {
       ar: 'إسلام سعيد ببدلة سوداء على خلفية استوديو داكنة',
@@ -312,10 +314,10 @@ export const PROOF_STATS: ProofStat[] = [
     },
   },
   {
-    id: 'freelance-8x',
-    target: 8,
-    suffix: { ar: 'x', en: 'x' },
-    label: { ar: 'عائد فريلانس مصر والخليج', en: 'Egypt & GCC Freelance ROAS' },
+    id: 'brands-40',
+    target: 40,
+    suffix: { ar: '+', en: '+' },
+    label: { ar: 'براند في مصر والخليج', en: 'Brands in Egypt & GCC' },
     detail: {
       ar: 'إنفاق شهري من 300 إلى 10,000 دولار منذ عام 2021',
       en: 'Managing $300–$10,000/month in ad spend since 2021',
@@ -1017,8 +1019,8 @@ export const CERTIFICATIONS: BilingualText[] = [
     en: 'Presidents of Market — Digital & Strategic Marketing Diploma',
   },
   {
-    ar: 'بكالوريوس نظم معلومات إدارية (متوقع 2026)',
-    en: 'B.Sc. Management Information Systems (Expected 2026)',
+    ar: 'بكالوريوس نظم معلومات إدارية -- HICMIS',
+    en: 'B.Sc. Management Information Systems -- HICMIS',
   },
 ];
 

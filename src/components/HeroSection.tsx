@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
-import { ArrowDownLeft, ArrowDownRight, FileText } from 'lucide-react';
+import { ArrowDownLeft, ArrowDownRight, FileText, GraduationCap } from 'lucide-react';
 import { SOCIAL_LINKS, UI_COPY, type Lang } from '../data/content';
 import {
   buildWhatsAppUrl,
@@ -150,9 +150,27 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ lang, onDownloadMediaK
             </div>
 
             <a
+              href="#diploma"
+              data-testid="hero-diploma-cta"
+              onClick={(e) => {
+                const target = document.getElementById('diploma');
+                if (target) {
+                  e.preventDefault();
+                  const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - 72);
+                  window.scrollTo({ top, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+                }
+                playMicroSound('open');
+              }}
+              className="h-13 px-6 rounded-xl bg-[#18191C] border border-[#FF3B9A]/70 hover:border-[#FF3B9A] hover:bg-[#FF3B9A]/10 text-[#F5F5F7] font-extrabold text-base inline-flex items-center justify-center gap-2 transition-colors duration-200 whitespace-nowrap shrink-0 flex-1 sm:flex-initial"
+            >
+              <GraduationCap className="w-5 h-5 text-[#FF3B9A] shrink-0" aria-hidden="true" />
+              <span>{UI_COPY.hero.diplomaCta[lang]}</span>
+            </a>
+
+            <a
               href="#work"
               onClick={() => playMicroSound('tap')}
-              className="h-13 px-7 rounded-xl border border-white/[0.12] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] font-bold text-base inline-flex items-center justify-center gap-2 transition-colors duration-200 whitespace-nowrap shrink-0 flex-1 sm:flex-initial"
+              className="h-13 px-6 rounded-xl border border-white/[0.12] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] font-bold text-base inline-flex items-center justify-center gap-2 transition-colors duration-200 whitespace-nowrap shrink-0 flex-1 sm:flex-initial"
             >
               <span>{UI_COPY.hero.secondaryCta[lang]}</span>
               {isRtl ? (

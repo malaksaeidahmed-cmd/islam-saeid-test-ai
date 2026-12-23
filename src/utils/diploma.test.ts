@@ -5,14 +5,18 @@ import {
   DIPLOMA_MAX_FILE_BYTES,
   DIPLOMA_ORIGINAL_PRICE,
   INITIAL_DIPLOMA_FORM,
+  buildCleanReceiptFilename,
+  buildDiplomaReceiptWhatsAppUrl,
   buildDiplomaSubmissionFormData,
   buildDiplomaWhatsAppFallbackUrl,
+  detectDiplomaFormProvider,
   fetchRemoteApplicantsCount,
   formatFileSize,
   getOfferCountdown,
   isValidEgyptianMobile,
   isValidEmail,
   normalizeEgyptianPhone,
+  resolveDiplomaFormEndpoint,
   submitDiplomaApplication,
   validateDiplomaStep1,
   validateReceiptFile,
@@ -120,23 +124,69 @@ test('receipt file validation accepts JPG/PNG/PDF up to 5 MB and rejects oversiz
   assert.equal(formatFileSize(2 * 1024 * 1024), '2.00 MB');
 });
 
-test('FormData builder includes all applicant fields, payment status, timestamp, and optional receipt', () => {
-  const now = new Date('2026-12-23T10:00:00.000Z');
-  const receipt = new File(['dummy-image'], 'instapay.png', { type: 'image/png' });
+test('provider detection, endpoint resolution, and ASCII receipt filename sanitization work cleanly', () => {
+  assert.equal(
+    detectDiplomaFormProvider('https://script.google.com/macros/s/AKfycbx123456/exec'),
+    'apps-script'
+  );
+  assert.equal(detectDiplomaFormProvider('https://getform.io/f/abc123'), 'getform');
+  assert.equal(detectDiplomaFormProvider('https://formspree.io/f/xyz789'), 'formspree');
+  assert.equal(detectDiplomaFormProvider('https://usebasin.com/f/12345'), 'basin');
+  assert.equal(detectDiplomaFormProvider('https://formsubmit.co/ajax/test@example.com'), 'formsubmit');
+  assert.equal(detectDiplomaFormProvider('https://custom.example.com/submit'), 'custom');
 
-  const withReceipt = buildDiplomaSubmissionFormData({
+  assert.equal(
+    resolveDiplomaFormEndpoint('https://getform.io/f/live123', 'https://formsubmit.co/ajax/x'),
+    'https://getform.io/f/live123'
+  );
+  assert.equal(
+    resolveDiplomaFormEndpoint('', 'https://formsubmit.co/ajax/x'),
+    'https://formsubmit.co/ajax/x'
+  );
+
+  assert.equal(
+    buildCleanReceiptFilename('DIP-2026-4821', { name: 'لقطة شاشة إنستاباي.png', size: 100, type: 'image/png' }, true),
+    'receipt-DIP-2026-4821.jpg'
+  );
+  assert.equal(
+    buildCleanReceiptFilename('DIP-2026-4821', { name: 'إيصال تحويل.pdf', size: 100, type: 'application/pdf' }, false),
+    'receipt-DIP-2026-4821.pdf'
+  );
+});
+
+test('FormData builder adapts file field & control params across Getform, Formspree, and FormSubmit', () => {
+  const now = new Date('2026-12-23T10:00:00.000Z');
+  const receipt = new File(['dummy-image'], 'لقطة شاشة.jpg', { type: 'image/jpeg' });
+
+  const getformFd = buildDiplomaSubmissionFormData({
     values: VALID_VALUES,
     receiptFile: receipt,
     referenceId: 'DIP-2026-1234',
     submittedAt: now,
     lang: 'ar',
+    endpoint: 'https://getform.io/f/demo123',
   });
-  assert.equal(withReceipt.get('Full_Name'), 'أحمد محمود حسن');
-  assert.equal(withReceipt.get('WhatsApp_Number'), '01012345678');
-  assert.equal(withReceipt.get('Reference_ID'), 'DIP-2026-1234');
-  assert.equal(withReceipt.get('Submitted_At_ISO'), now.toISOString());
-  assert.match(String(withReceipt.get('Payment_Status')), /تم إرفاق إيصال/);
-  assert.ok(withReceipt.get('attachment') instanceof File);
+  assert.equal(getformFd.get('Full_Name'), 'أحمد محمود حسن');
+  assert.equal(getformFd.get('WhatsApp_Number'), '01012345678');
+  assert.equal(getformFd.get('Reference_ID'), 'DIP-2026-1234');
+  assert.equal(getformFd.get('email'), 'ahmed.test@example.com');
+  assert.equal(getformFd.get('Submitted_At_ISO'), now.toISOString());
+  assert.match(String(getformFd.get('Payment_Status')), /تم إرفاق إيصال/);
+  const getformFile = getformFd.get('receipt');
+  assert.ok(getformFile instanceof File);
+  assert.equal(getformFile.name, 'receipt-DIP-2026-1234.jpg');
+
+  const formsubmitFd = buildDiplomaSubmissionFormData({
+    values: VALID_VALUES,
+    receiptFile: receipt,
+    referenceId: 'DIP-2026-9999',
+    submittedAt: now,
+    lang: 'ar',
+    endpoint: 'https://formsubmit.co/ajax/islamsaeidahmed@gmail.com',
+  });
+  const fsFile = formsubmitFd.get('attachment');
+  assert.ok(fsFile instanceof File);
+  assert.equal(fsFile.name, 'receipt-DIP-2026-9999.jpg');
 
   const withoutReceipt = buildDiplomaSubmissionFormData({
     values: VALID_VALUES,
@@ -144,9 +194,10 @@ test('FormData builder includes all applicant fields, payment status, timestamp,
     referenceId: 'DIP-2026-5678',
     submittedAt: now,
     lang: 'en',
+    endpoint: 'https://formspree.io/f/demo123',
   });
   assert.match(String(withoutReceipt.get('Payment_Status')), /لم يُرفق إيصال/);
-  assert.equal(withoutReceipt.get('attachment'), null);
+  assert.equal(withoutReceipt.get('receipt'), null);
 });
 
 test('submitDiplomaApplication never fakes success and fails cleanly on empty endpoint or error responses', async () => {
@@ -177,7 +228,56 @@ test('submitDiplomaApplication never fakes success and fails cleanly on empty en
   assert.equal(okRes.ok, true);
 });
 
-test('WhatsApp fallback URL pre-fills applicant details and remote count fetcher parses JSON cleanly', async () => {
+test('Google Apps Script submission encodes receipt to Base64 and posts CORS-safe text/plain JSON', async () => {
+  const now = new Date('2026-12-23T12:00:00.000Z');
+  const receiptBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const receipt = new File([receiptBytes], 'instapay.jpg', { type: 'image/jpeg' });
+  const endpoint = 'https://script.google.com/macros/s/AKfycbDEMO/exec';
+
+  const fd = buildDiplomaSubmissionFormData({
+    values: VALID_VALUES,
+    receiptFile: receipt,
+    referenceId: 'DIP-2026-7788',
+    submittedAt: now,
+    lang: 'ar',
+    endpoint,
+  });
+
+  let capturedContentType = '';
+  let capturedPayload: Record<string, unknown> = {};
+
+  const result = await submitDiplomaApplication({
+    endpoint,
+    formData: fd,
+    fetchImpl: (async (_url, init) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      capturedContentType = headers['Content-Type'] || '';
+      capturedPayload = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          fileUrl: 'https://drive.google.com/file/d/mock123/view',
+          count: 14,
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }) as typeof fetch,
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.fileUrl, 'https://drive.google.com/file/d/mock123/view');
+  assert.equal(result.remoteCount, 14);
+  assert.equal(capturedContentType, 'text/plain;charset=utf-8');
+  assert.equal(capturedPayload.Reference_ID, 'DIP-2026-7788');
+  assert.equal(capturedPayload.receiptFileName, 'receipt-DIP-2026-7788.jpg');
+  assert.equal(capturedPayload.receiptMimeType, 'image/jpeg');
+  assert.equal(capturedPayload.receiptBase64, Buffer.from(receiptBytes).toString('base64'));
+});
+
+test('WhatsApp fallback & confirmation receipt backup URLs pre-fill applicant details cleanly', async () => {
   const waUrl = buildDiplomaWhatsAppFallbackUrl({
     values: VALID_VALUES,
     hasReceipt: true,
@@ -188,6 +288,17 @@ test('WhatsApp fallback URL pre-fills applicant details and remote count fetcher
   assert.ok(decoded.includes('أحمد محمود حسن'));
   assert.ok(decoded.includes('01012345678'));
   assert.ok(decoded.includes('سكرين شوت'));
+
+  const backupUrl = buildDiplomaReceiptWhatsAppUrl({
+    fullName: VALID_VALUES.fullName,
+    whatsapp: VALID_VALUES.whatsapp,
+    referenceId: 'DIP-2026-4821',
+    hasReceipt: true,
+    lang: 'ar',
+  });
+  const backupDecoded = decodeURIComponent(backupUrl.split('?text=')[1]);
+  assert.ok(backupDecoded.includes('DIP-2026-4821'));
+  assert.ok(backupDecoded.includes('نسخة احتياطية'));
 
   const remoteCount = await fetchRemoteApplicantsCount({
     countEndpoint: 'https://example.test/count',

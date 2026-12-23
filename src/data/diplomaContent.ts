@@ -263,13 +263,19 @@ export const DIPLOMA_COPY = {
       chooseFile: { ar: 'اختار ملف الإيصال', en: 'Choose Receipt File' },
       replaceFile: { ar: 'استبدال الملف', en: 'Replace File' },
       removeFile: { ar: 'حذف الملف', en: 'Remove File' },
+      receiptReadyBadge: {
+        ar: 'جاهز للعرض بوضوح في الإيميل',
+        en: 'Optimized for clear email viewing',
+      },
       reassuranceNote: {
         ar: 'لو حوّلت، ارفع الإيصال عشان نسرّع تحديد مقابلتك. ولو لسه ما حوّلتش، ابعت التقديم برضه وهيتسجل، وفريق المتابعة هيتواصل معاك لإتمام جدية الحجز وتحديد المقابلة.',
         en: 'If you already transferred, upload the receipt so we can fast-track your interview. If you have not transferred yet, still submit your application—it will be registered and our follow-up team will reach out to complete your deposit and book your interview.',
       },
     },
     submitButton: { ar: 'إرسال التقديم', en: 'Submit Application' },
-    submittingButton: { ar: 'جاري إرسال التقديم...', en: 'Submitting Application...' },
+    submittingButton: { ar: 'جاري تجهيز وإرسال التقديم...', en: 'Preparing & Submitting...' },
+    copyLinkBtn: { ar: 'نسخ رابط التقديم', en: 'Copy Application Link' },
+    copyLinkDone: { ar: 'تم نسخ رابط التقديم للدبلومة', en: 'Diploma application link copied' },
     errors: {
       fullNameRequired: { ar: 'من فضلك اكتب اسمك بالكامل (3 أحرف على الأقل).', en: 'Please enter your full name (at least 3 characters).' },
       whatsappRequired: { ar: 'من فضلك أدخل رقم الواتساب.', en: 'Please enter your WhatsApp number.' },
@@ -318,8 +324,16 @@ export const DIPLOMA_COPY = {
         en: 'We have not received a transfer receipt yet—we will send you payment instructions in our follow-up message.',
       },
       receiptAttachedNote: {
-        ar: 'تم إرفاق إيصال التحويل مع تقديمك بنجاح.',
-        en: 'Your transfer receipt was attached with your application.',
+        ar: 'تم تجهيز وإرفاق إيصال التحويل بصيغة قياسية واضحة مع تقديمك بنجاح.',
+        en: 'Your transfer receipt was optimized and attached cleanly with your application.',
+      },
+      whatsappReceiptBackupCta: {
+        ar: 'أرسل نسخة من الإيصال على واتساب (احتياطي)',
+        en: 'Send Receipt Backup on WhatsApp',
+      },
+      whatsappFollowupCta: {
+        ar: 'تأكيد جدية الحجز عبر واتساب',
+        en: 'Confirm Deposit on WhatsApp',
       },
       newApplicationBtn: { ar: 'تقديم طلب آخر', en: 'Submit Another Application' },
     },

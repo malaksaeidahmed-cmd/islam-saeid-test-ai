@@ -33,29 +33,62 @@ export const Navbar: React.FC<NavbarProps> = ({ lang, onToggleLang }) => {
     [lang]
   );
 
-  // Track visible section smoothly via IntersectionObserver (zero scroll jank)
+  // Track active section accurately for both short and tall sections (e.g. #work, #diploma)
   useEffect(() => {
-    if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return;
+    if (typeof window === 'undefined') return;
 
-    const elements = SECTION_IDS.map((id) => document.getElementById(id)).filter(
-      (el): el is HTMLElement => Boolean(el)
-    );
-    if (elements.length === 0) return;
+    let rafId: number | null = null;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]?.target.id) {
-          setActiveSection(visible[0].target.id);
+    const updateActiveSection = () => {
+      rafId = null;
+      if (window.scrollY < 160) {
+        setActiveSection('');
+        return;
+      }
+
+      const anchorY = Math.min(220, window.innerHeight * 0.3);
+      let current = '';
+
+      for (const id of SECTION_IDS) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= anchorY && rect.bottom > 90) {
+          current = id;
+          break;
         }
-      },
-      { rootMargin: '-28% 0px -56% 0px', threshold: [0.05, 0.2, 0.4] }
-    );
+        if (rect.top <= anchorY) {
+          current = id;
+        }
+      }
 
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+      // If scrolled near the very bottom of the page, activate the last section (#contact)
+      if (
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 40
+      ) {
+        current = SECTION_IDS[SECTION_IDS.length - 1];
+      }
+
+      setActiveSection((prev) => (prev === current ? prev : current));
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateActiveSection);
+    };
+
+    updateActiveSection();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('hashchange', scheduleUpdate);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('hashchange', scheduleUpdate);
+    };
   }, []);
 
   // Close mobile drawer on Escape

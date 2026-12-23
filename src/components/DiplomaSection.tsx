@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Copy,
   FileText,
+  Link2,
   Loader2,
   Phone,
   Upload,
@@ -32,12 +33,16 @@ import {
   DIPLOMA_ORIGINAL_PRICE,
   DIPLOMA_PAYMENT_NUMBER,
   INITIAL_DIPLOMA_FORM,
+  buildDiplomaReceiptWhatsAppUrl,
   buildDiplomaSubmissionFormData,
   buildDiplomaWhatsAppFallbackUrl,
+  detectDiplomaFormProvider,
   fetchRemoteApplicantsCount,
   formatFileSize,
   generateApplicationReference,
   getOfferCountdown,
+  normalizeReceiptFile,
+  resolveDiplomaFormEndpoint,
   submitDiplomaApplication,
   validateDiplomaStep1,
   validateReceiptFile,
@@ -45,6 +50,7 @@ import {
   type DiplomaFormValues,
   type OfferCountdownState,
 } from '../utils/diploma';
+import { buildLangUrl } from '../utils/deepLink';
 import { playMicroSound } from '../utils/sound';
 import { WhatsAppIcon } from './Icons';
 
@@ -60,8 +66,10 @@ export const DIPLOMA_SCHEDULE = '';
 // Starting baseline count of registered applicants (increments ONLY after real confirmed submissions).
 export const APPLICANTS_BASE_COUNT = 31;
 
-// Real static-site form endpoint delivering every application + optional receipt directly to islamsaeidahmed@gmail.com.
-// للتفعيل: بعد أول إرسال تجريبي اضغط على رابط التفعيل اللي هيوصل على islamsaeidahmed@gmail.com من FormSubmit، أو بدّل الرابط بأي Endpoint آخر (مثل Formspree).
+// Form endpoint delivering every application + viewable receipt file.
+// الخيار الأقوى والأشمل مجاناً بدون حدود: Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec)
+// باستخدام السكريبت الجاهز في docs/google-apps-script-diploma.gs (يحفظ في Drive + Google Sheet + إشعار Gmail بالمرفق).
+// يدعم أيضاً تلقائياً Getform أو Basin أو Formspree عبر GitHub Secret باسم VITE_DIPLOMA_FORM_ENDPOINT.
 export const FORM_ENDPOINT = 'https://formsubmit.co/ajax/islamsaeidahmed@gmail.com';
 
 // Optional JSON count endpoint returning { "count": number } if you later attach a Google Sheet / Worker counter.
@@ -69,6 +77,7 @@ export const APPLICANTS_COUNT_ENDPOINT = '';
 
 interface DiplomaSectionProps {
   lang: Lang;
+  onToast?: (message: string) => void;
 }
 
 const EXPO_OUT = [0.16, 1, 0.3, 1] as const;
@@ -119,7 +128,7 @@ async function copyTextSafely(value: string): Promise<boolean> {
   }
 }
 
-export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
+export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang, onToast }) => {
   const isAr = lang === 'ar';
   const prefersReducedMotion = useReducedMotion();
   const idPrefix = useId();
@@ -141,9 +150,11 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
-  // Payment number copy feedback
+  // Payment number & section link copy feedback
   const [copiedNumber, setCopiedNumber] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const copyLinkTimerRef = useRef<number | null>(null);
 
   // Real submission states (no fake success; double-submit prevented via ref + state)
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -152,6 +163,8 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
   const [confirmation, setConfirmation] = useState<{
     referenceId: string;
     hasReceipt: boolean;
+    fullName: string;
+    whatsapp: string;
   } | null>(null);
 
   // FAQ accordion state
@@ -168,11 +181,18 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
     return () => window.clearInterval(timer);
   }, []);
 
-  // Optionally fetch remote applicants count if configured
+  // Optionally fetch remote applicants count if configured (auto-syncs with Google Apps Script doGet too)
   useEffect(() => {
     let active = true;
-    if (!APPLICANTS_COUNT_ENDPOINT.trim()) return;
-    void fetchRemoteApplicantsCount({ countEndpoint: APPLICANTS_COUNT_ENDPOINT }).then((count) => {
+    const activeFormEndpoint = resolveDiplomaFormEndpoint(
+      import.meta.env.VITE_DIPLOMA_FORM_ENDPOINT as string | undefined,
+      FORM_ENDPOINT
+    );
+    const resolvedCountEndpoint =
+      APPLICANTS_COUNT_ENDPOINT.trim() ||
+      (detectDiplomaFormProvider(activeFormEndpoint) === 'apps-script' ? activeFormEndpoint : '');
+    if (!resolvedCountEndpoint) return;
+    void fetchRemoteApplicantsCount({ countEndpoint: resolvedCountEndpoint }).then((count) => {
       if (active && typeof count === 'number') {
         setRemoteCount(count);
       }
@@ -196,6 +216,7 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current);
     };
   }, []);
 
@@ -295,6 +316,18 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
     }
   };
 
+  const handleCopyDiplomaLink = async () => {
+    const shareUrl = buildLangUrl(window.location.origin, window.location.pathname, lang, '#diploma');
+    const ok = await copyTextSafely(shareUrl);
+    if (ok) {
+      setCopiedLink(true);
+      playMicroSound('filter');
+      onToast?.(DIPLOMA_COPY.form.copyLinkDone[lang]);
+      if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current);
+      copyLinkTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2600);
+    }
+  };
+
   const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submittingRef.current || isSubmitting) return;
@@ -329,16 +362,30 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
     const submittedAt = new Date();
     const hasReceipt = Boolean(receiptFile);
 
+    // Resolve active multipart endpoint (GitHub Secret / .env overrides fallback constant)
+    const activeEndpoint = resolveDiplomaFormEndpoint(
+      import.meta.env.VITE_DIPLOMA_FORM_ENDPOINT as string | undefined,
+      FORM_ENDPOINT
+    );
+
+    // Normalize receipt images to standard RGB JPEG + ASCII filename so Gmail & form dashboards preview reliably
+    let preparedReceipt: File | null = receiptFile;
+    if (receiptFile) {
+      const normalized = await normalizeReceiptFile(receiptFile, referenceId);
+      preparedReceipt = normalized.file;
+    }
+
     const formData = buildDiplomaSubmissionFormData({
       values: formValues,
-      receiptFile,
+      receiptFile: preparedReceipt,
       referenceId,
       submittedAt,
       lang,
+      endpoint: activeEndpoint,
     });
 
     const result = await submitDiplomaApplication({
-      endpoint: FORM_ENDPOINT,
+      endpoint: activeEndpoint,
       formData,
     });
 
@@ -351,13 +398,21 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
       return;
     }
 
-    // Genuine confirmed success -> increment counter by +1 and display confirmation
+    // Genuine confirmed success -> sync real remote count (if returned by Apps Script) or increment by +1
+    if (typeof result.remoteCount === 'number' && result.remoteCount >= 0) {
+      setRemoteCount(result.remoteCount);
+    }
     setLocalConfirmedCount((prev) => {
-      const next = Math.max(prev, remoteCount) + 1;
+      const next = Math.max(prev + 1, result.remoteCount ?? remoteCount + 1);
       writeLocalConfirmedCount(next);
       return next;
     });
-    setConfirmation({ referenceId, hasReceipt });
+    setConfirmation({
+      referenceId,
+      hasReceipt,
+      fullName: formValues.fullName,
+      whatsapp: formValues.whatsapp,
+    });
     playMicroSound('open');
     formTopRef.current?.scrollIntoView({
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
@@ -404,38 +459,66 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.5, ease: EXPO_OUT }}
-          className="max-w-3xl"
+          className="flex flex-col lg:flex-row lg:items-end justify-between gap-5"
         >
-          <p className="text-sm font-bold text-[#FF3B9A] tracking-wide mb-3">
-            {DIPLOMA_COPY.eyebrow[lang]}
-          </p>
-          <h2 className="text-3xl sm:text-4xl lg:text-[2.85rem] font-black text-[#F5F5F7] leading-[1.15] text-balance">
-            {DIPLOMA_COPY.title[lang]}
-          </h2>
-          <p className="mt-4 text-base sm:text-lg text-[#9CA3AF] leading-relaxed max-w-[65ch]">
-            {DIPLOMA_COPY.subtitle[lang]}
-          </p>
-
-          {/* Optional Venue / Start Date / Schedule — rendered ONLY when configured non-empty */}
-          {optionalMetaEntries.length > 0 && (
-            <div
-              data-testid="diploma-optional-meta"
-              className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#D4D8E0]"
-            >
-              {optionalMetaEntries.map((entry, idx) => (
-                <React.Fragment key={entry.label}>
-                  {idx > 0 && (
-                    <span aria-hidden="true" className="text-[#4B5563]">
-                      ·
-                    </span>
-                  )}
-                  <span>
-                    <strong className="text-[#F5F5F7]">{entry.label}:</strong> {entry.value}
-                  </span>
-                </React.Fragment>
-              ))}
+          <div className="max-w-3xl">
+            <div className="flex items-center gap-3 text-sm font-bold mb-3">
+              <span dir="ltr" className="font-mono text-[#FF3B9A] tabular-nums">
+                {UI_COPY.sections.diploma}
+              </span>
+              <span aria-hidden="true" className="text-[#343944]">
+                /
+              </span>
+              <span className="text-[#FF3B9A] tracking-wide">{DIPLOMA_COPY.eyebrow[lang]}</span>
             </div>
-          )}
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.85rem] font-black text-[#F5F5F7] leading-[1.15] text-balance">
+              {DIPLOMA_COPY.title[lang]}
+            </h2>
+            <p className="mt-4 text-base sm:text-lg text-[#9CA3AF] leading-relaxed max-w-[65ch]">
+              {DIPLOMA_COPY.subtitle[lang]}
+            </p>
+
+            {/* Optional Venue / Start Date / Schedule — rendered ONLY when configured non-empty */}
+            {optionalMetaEntries.length > 0 && (
+              <div
+                data-testid="diploma-optional-meta"
+                className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#D4D8E0]"
+              >
+                {optionalMetaEntries.map((entry, idx) => (
+                  <React.Fragment key={entry.label}>
+                    {idx > 0 && (
+                      <span aria-hidden="true" className="text-[#4B5563]">
+                        ·
+                      </span>
+                    )}
+                    <span>
+                      <strong className="text-[#F5F5F7]">{entry.label}:</strong> {entry.value}
+                    </span>
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            data-testid="diploma-copy-link-btn"
+            onClick={() => void handleCopyDiplomaLink()}
+            className={`self-start lg:self-end min-h-[44px] px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
+              copiedLink
+                ? 'bg-[#FF3B9A]/15 border-[#FF3B9A] text-[#FF3B9A]'
+                : 'bg-[#18191C] border-white/[0.1] hover:border-[#FF3B9A] text-[#D4D8E0] hover:text-white'
+            }`}
+          >
+            {copiedLink ? (
+              <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Link2 className="w-4 h-4 text-[#FF3B9A] shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {copiedLink ? DIPLOMA_COPY.form.copyLinkDone[lang] : DIPLOMA_COPY.form.copyLinkBtn[lang]}
+            </span>
+          </button>
         </motion.div>
 
         {/* 2) Quick Facts Strip (Unboxed typographic metadata inside clean hairline bar) */}
@@ -837,11 +920,33 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
                   : DIPLOMA_COPY.form.confirmation.noReceiptNote[lang]}
               </p>
 
-              <div className="pt-2">
+              <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <a
+                  href={buildDiplomaReceiptWhatsAppUrl({
+                    fullName: confirmation.fullName,
+                    whatsapp: confirmation.whatsapp,
+                    referenceId: confirmation.referenceId,
+                    hasReceipt: confirmation.hasReceipt,
+                    lang,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="diploma-confirmation-whatsapp-btn"
+                  onClick={() => playMicroSound('open')}
+                  className="w-full sm:w-auto min-h-[48px] px-6 rounded-xl bg-brand-gradient hover:brightness-110 text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-[#F20089]/25"
+                >
+                  <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                  <span>
+                    {confirmation.hasReceipt
+                      ? DIPLOMA_COPY.form.confirmation.whatsappReceiptBackupCta[lang]
+                      : DIPLOMA_COPY.form.confirmation.whatsappFollowupCta[lang]}
+                  </span>
+                </a>
+
                 <button
                   type="button"
                   onClick={handleResetAfterConfirmation}
-                  className="min-h-[48px] px-6 rounded-xl border border-white/[0.12] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] font-bold text-sm transition-colors cursor-pointer"
+                  className="w-full sm:w-auto min-h-[48px] px-6 rounded-xl border border-white/[0.12] hover:border-[#FF3B9A] text-[#F5F5F7] hover:text-[#FF3B9A] font-bold text-sm transition-colors cursor-pointer"
                 >
                   {DIPLOMA_COPY.form.confirmation.newApplicationBtn[lang]}
                 </button>
@@ -1272,7 +1377,12 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
             </form>
           ) : (
             /* STEP 2: Reservation Deposit Payment Gate & Final Submission */
-            <form onSubmit={handleFinalSubmit} noValidate className="pt-7 space-y-6">
+            <form
+              onSubmit={handleFinalSubmit}
+              encType="multipart/form-data"
+              noValidate
+              className="pt-7 space-y-6"
+            >
               {/* Payment Instructions & Large Copyable Number */}
               <div className="rounded-2xl bg-[#111214] border border-white/[0.1] p-5 sm:p-7 space-y-5">
                 <p className="text-base text-[#E5E7EB] leading-relaxed">
@@ -1401,9 +1511,18 @@ export const DiplomaSection: React.FC<DiplomaSectionProps> = ({ lang }) => {
                         <p className="text-sm sm:text-base font-bold text-[#F5F5F7] truncate">
                           {receiptFile.name}
                         </p>
-                        <p dir="ltr" className="text-xs font-mono text-[#9CA3AF] mt-0.5">
-                          {formatFileSize(receiptFile.size)}
-                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                          <span dir="ltr" className="font-mono text-[#9CA3AF]">
+                            {formatFileSize(receiptFile.size)}
+                          </span>
+                          <span aria-hidden="true" className="text-[#4B5563]">
+                            ·
+                          </span>
+                          <span className="font-semibold text-emerald-400 inline-flex items-center gap-1">
+                            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{DIPLOMA_COPY.form.paymentGate.receiptReadyBadge[lang]}</span>
+                          </span>
+                        </div>
                       </div>
                     </div>
 

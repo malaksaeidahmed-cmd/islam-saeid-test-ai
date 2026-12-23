@@ -68,6 +68,33 @@ export function buildProjectShareUrl(
   return `${cleanOrigin}${cleanPath}${query}${buildWorkHash(workId)}`;
 }
 
+const VALID_SECTION_HASH_IDS = new Set([
+  'results',
+  'work',
+  'services',
+  'journey',
+  'events',
+  'roi-estimator',
+  'diploma',
+  'diploma-form',
+  'credentials',
+  'contact',
+]);
+
+/**
+ * Extracts a validated in-page section ID from a URL hash like `#diploma` or `#roi-estimator`.
+ */
+export function parseSectionIdFromHash(hash: string): string | null {
+  if (!hash || !hash.startsWith('#') || hash.startsWith(WORK_HASH_PREFIX)) {
+    return null;
+  }
+  const cleanId = decodeURIComponent(hash.slice(1)).trim();
+  if (!cleanId || !VALID_SECTION_HASH_IDS.has(cleanId)) {
+    return null;
+  }
+  return cleanId;
+}
+
 /**
  * Builds a shareable URL preserving the current language parameter and optional hash.
  */

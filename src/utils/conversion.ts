@@ -441,18 +441,91 @@ export function getAvailabilityText(lang: Lang, date: Date = new Date()): string
   return `Available for 2 new projects in ${EN_MONTHS[monthIdx]}`;
 }
 
+export type QuickTrackId = 'brand' | 'events' | 'diploma';
+
+export interface QuickQualificationPayload {
+  track: 'brand' | 'events';
+  primaryOption: string;
+  secondaryOption: string;
+  note?: string;
+}
+
+export function buildQuickQualificationWhatsAppMessage(
+  lang: Lang,
+  payload: QuickQualificationPayload
+): string {
+  const cleanNote = payload.note?.trim();
+
+  if (payload.track === 'events') {
+    if (lang === 'ar') {
+      return [
+        'أهلاً إسلام، تواصل سريع لتشغيل فعالية (من المساعد الاستراتيجي):',
+        `• نوع الفعالية: ${payload.primaryOption}`,
+        `• حجم الحضور المتوقع: ${payload.secondaryOption}`,
+        cleanNote ? `• تفاصيل إضافية: ${cleanNote}` : '',
+        'حابب ننسّق ميعاد سريع لمناقشة خطة التشغيل الميداني.',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    return [
+      'Hi Islam, quick Event Operations inquiry (via AI Strategist):',
+      `• Event Format: ${payload.primaryOption}`,
+      `• Expected Attendance: ${payload.secondaryOption}`,
+      cleanNote ? `• Notes: ${cleanNote}` : '',
+      'Would love to align on run-of-show and ground execution.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  if (lang === 'ar') {
+    return [
+      'أهلاً إسلام، تأهيل سريع لحملة براند (من المساعد الاستراتيجي):',
+      `• السوق المستهدف: ${payload.primaryOption}`,
+      `• الميزانية الشهرية التقريبية: ${payload.secondaryOption}`,
+      cleanNote ? `• نشاط البراند / اللينك: ${cleanNote}` : '',
+      'حابب تراجع الوضع ونبني خطة مبيعات مخصّصة.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  return [
+    'Hi Islam, quick Brand Growth brief (via AI Strategist):',
+    `• Target Market: ${payload.primaryOption}`,
+    `• Estimated Monthly Spend: ${payload.secondaryOption}`,
+    cleanNote ? `• Brand Niche / Link: ${cleanNote}` : '',
+    'Looking forward to mapping out a tailored performance plan.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function isDiplomaIntent(query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return /دبلوم|الدبلومة|كورس|تدريب|تعلم|جدية|جديه|حجز|مقابلة|مقابله|قسط|اقساط|أقساط|دفعات|أوفلاين|اوفلاين|4000|4,000|8000|8,000|diploma|course|training|interview|deposit|tuition|installment|cohort|offline/.test(
+    q
+  );
+}
+
 /**
- * Rich deterministic Arabic/English intent engine for the Hybrid Quick Pitch Assistant.
- * Guarantees 100% accurate, zero-error responses on static GitHub Pages whenever /api/pitch is unavailable.
+ * Rich deterministic Arabic/English intent engine for the Hybrid Strategic Assistant.
+ * Guarantees 100% accurate, zero-error responses on static GitHub Pages whenever live Gemini is unavailable.
  */
 export function matchPitchAssistantAnswer(
   query: string,
   lang: Lang
-): { answer: string; topicLabel: string } {
+): { answer: string; topicLabel: string; suggestDiplomaCta?: boolean } {
   const q = query.trim().toLowerCase();
 
+  const isDiploma = isDiplomaIntent(q);
+  const isCredentials = /شهاد|تعليم|جامع|كلية|مؤهل|hicmis|بكالوريوس|نظم|معلومات|degree|education|certif|meta|google/.test(
+    q
+  );
   const isBudget = /ميزاني|سعر|تكلف|كام|باقة|أسعار|اسعار|budget|cost|price|minimum|retainer|spend|fee/.test(q);
-  const isMarket = /سعودي|خليج|مصر|دبي|كويت|قطر|امارات|إمارات|ksa|saudi|gcc|gulf|egypt|kuwait|uae|remote/.test(q);
+  const isMarket = /سعودي|خليج|مصر|دبي|كويت|قطر|امارات|إمارات|ksa|saudi|gcc|gulf|egypt|kuwait|uae|remote|40/.test(q);
   const isEvent = /فعالي|ايفنت|إيفنت|مؤتمر|قمة|معرض|تنظيم|event|summit|expo|eventocity|tofas|sprex/.test(q);
   const isRoas = /roas|عائد|مبيعات|نتائج|ضمان|30x|أرقام|ارقام|results|sales|leads|luxer|bsmart|b-smart/.test(q);
   const isSpeed = /وقت|مدة|امتى|إمتى|نبدأ|تجهيز|launch|fast|timeline|start|days|week/.test(q);
@@ -460,17 +533,47 @@ export function matchPitchAssistantAnswer(
   const isServices = /خدم|سوشيال|تصوير|تغليف|موقع|مواقع|براند|لوجو|هوية|service|social|photo|packaging|website|brand|media kit|pdf|cv/.test(q);
   const isContact = /تواصل|واتساب|رقم|ايميل|إيميل|موبايل|whatsapp|phone|email|contact|call/.test(q);
 
+  if (isDiploma) {
+    return lang === 'ar'
+      ? {
+          topicLabel: 'دبلومة تسويق السوشيال ميديا (عملية 75%)',
+          suggestDiplomaCta: true,
+          answer:
+            'دبلومة تسويق السوشيال ميديا أوفلاين بالكامل (~3 شهور، بحد أقصى 20 طالبًا) وعملية بنسبة 75% مع متابعة فريق متخصص. خصم الإطلاق 50%: السعر 4,000 ج.م بدل 8,000 حتى 10 يناير 2027 على 4 دفعات، وجدية الحجز 1,000 ج.م تُخصم من السعر وتُرد كاملة لو ما اتقبلتش في المقابلة الشخصية مع إسلام. اضغط «قدّم للدبلومة الآن» بالأسفل للانتقال مباشرة للفورم!',
+        }
+      : {
+          topicLabel: '75% Hands-On Social Media Marketing Diploma',
+          suggestDiplomaCta: true,
+          answer:
+            'The Social Media Marketing Diploma is 100% offline (~3 months, max 20 students) and 75% hands-on with dedicated support. Launch offer (50% off): EGP 4,000 instead of EGP 8,000 until Jan 10, 2027 in 4 installments; the EGP 1,000 deposit counts as your 1st installment and is 100% refundable if not accepted after your personal interview with Islam. Click "Apply for Diploma Now" below to jump straight to the form.',
+        };
+  }
+
+  if (isCredentials) {
+    return lang === 'ar'
+      ? {
+          topicLabel: 'التأهيل الأكاديمي والشهادات المهنية',
+          answer:
+            'إسلام سعيد حاصل على بكالوريوس نظم المعلومات الإدارية — HICMIS، ومعتمد في Meta Digital Marketing وGoogle Ads & Analytics وDigital Marketing Specialist (IBI)، مع خبرة عملية منذ 2021 مع 40+ براند في مصر والخليج. تقدر تحمّل الـ Media Kit PDF أو تتواصل مباشرة على واتساب 01021252183.',
+        }
+      : {
+          topicLabel: 'Education & Certifications',
+          answer:
+            'Islam Saeid holds a Bachelor’s in Management Information Systems — HICMIS, alongside certifications in Meta Digital Marketing, Google Ads & Analytics, and Digital Marketing Specialist (IBI), backed by hands-on results across 40+ brands in Egypt & the GCC since 2021.',
+        };
+  }
+
   if (isBudget) {
     return lang === 'ar'
       ? {
           topicLabel: 'الميزانية الإعلانية والتسعير',
           answer:
-            'في مصر بنبدأ عادة من 15,000 ج.م شهريًا، وفي السعودية والخليج من $500 إلى $1,000 لاختبار الزوايا وبناء داتا نظيفة (مع خبرة إدارة ميزانيات توصل لـ 150 ألف ج.م/شهر للبراند). بعدها بنوسّع الإنفاق على الإعلانات الكسبانة فقط.',
+            'في مصر بنبدأ عادة من 15,000 ج.م شهريًا، وفي السعودية والخليج من $500 إلى $1,000 لاختبار الزوايا وبناء داتا نظيفة (مع خبرة إدارة ميزانيات توصل لـ 150 ألف ج.م/شهر للبراند). ابعتلي تفاصيل نشاطك على واتساب 01021252183 وهنجهّزلك خطة البداية.',
         }
       : {
           topicLabel: 'Minimum Budget & Pricing',
           answer:
-            'Campaigns typically start from EGP 15,000/mo in Egypt or $500–$1,000/mo across KSA & the GCC to validate winning hooks (scaling up to EGP 150K/mo per brand). Once winning creatives prove ROAS, we scale spend profitably.',
+            'Campaigns typically start from EGP 15,000/mo in Egypt or $500–$1,000/mo across KSA & the GCC to validate winning hooks (scaling up to EGP 150K/mo per brand). Message Islam on WhatsApp (+201021252183) to tailor your launch roadmap.',
         };
   }
 
@@ -479,12 +582,12 @@ export function matchPitchAssistantAnswer(
       ? {
           topicLabel: 'العمل في مصر والسعودية والخليج',
           answer:
-            'أيوة — اشتغلت مع أكتر من 40+ براند في مصر والخليج منذ 2021 (منهم Help2 وAS International وNile Eagle وGift & Toys وCrazy Toys و360 Ballons وParty وLabor Union في الخليج) بعائد فريلانس وصل لـ 8x ROAS، وبنصيغ الرسالة الإعلانية بلهجة وسلوك الشراء الخاص بكل سوق.',
+            'أيوة — اشتغلت مع أكتر من 40+ براند في مصر والسعودية والكويت والخليج منذ 2021 (بإنفاق شهري من $300 إلى $10,000، ومنهم Help2 وAS International وNile Eagle وGift & Toys وCrazy Toys و360 Ballons وParty وLabor Union في الخليج)، وبنصيغ الرسالة الإعلانية بلهجة وسلوك الشراء الخاص بكل سوق.',
         }
       : {
           topicLabel: 'Egypt, KSA & GCC Markets',
           answer:
-            'Yes — I have partnered with 40+ brands across Egypt and the GCC since 2021 (including GCC brands like AS International, Help2, Nile Eagle, Gift & Toys, Crazy Toys, and 360 Ballons) delivering up to 8x freelance ROAS with localized messaging.',
+            'Yes — I have partnered with 40+ brands across Egypt, KSA, Kuwait, and the GCC since 2021 ($300–$10,000/mo ad spend, including GCC brands like AS International, Help2, Nile Eagle, Gift & Toys, Crazy Toys, and 360 Ballons) with localized messaging and funnels.',
         };
   }
 
@@ -493,12 +596,12 @@ export function matchPitchAssistantAnswer(
       ? {
           topicLabel: 'تشغيل وإنتاج الفعاليات',
           answer:
-            'من 2022 بقود تشغيل قمم وحفلات ومعارض كبرى على مستوى محافظات مصر مع Eventocity ووكالات شريكة — أبرزها قمم Business Empowerment، وحفلات تكريم TOFAS مع مؤسسة SPREX اليابانية والمديريات التعليمية، ومعارض ABC Career وTMC Vol. 2 وCreatives X.',
+            'من 2022 بقود تشغيل قمم وحفلات ومعارض كبرى على مستوى محافظات مصر مع Eventocity ووكالات شريكة — أبرزها قمم Business Empowerment، وحفلات تكريم TOFAS مع مؤسسة SPREX اليابانية والمديريات التعليمية، ومعارض ABC Career وTMC Vol. 2 وCreatives X. ابعتلي تفاصيل فعاليتك على واتساب 01021252183.',
         }
       : {
           topicLabel: 'Live Event Operations',
           answer:
-            'Since 2022 I lead nationwide summits, expos, and ceremonies with Eventocity and partner agencies — including Business Empowerment Summits, TOFAS ceremonies with the Japanese SPREX Foundation, and ABC Career / TMC Vol. 2 / Creatives X expos.',
+            'Since 2022 I lead nationwide summits, expos, and ceremonies with Eventocity and partner agencies — including Business Empowerment Summits, TOFAS ceremonies with the Japanese SPREX Foundation, and ABC Career / TMC Vol. 2 / Creatives X expos. Share your event details on WhatsApp (+201021252183).',
         };
   }
 
@@ -521,12 +624,12 @@ export function matchPitchAssistantAnswer(
       ? {
           topicLabel: 'تحقيق عائد إعلاني حقيقي',
           answer:
-            'النتائج زي 30x ROAS (حملة 100 ألف حققت +3 مليون) وتحسين أداء الحملات بنسبة +40% بتيجي من ربط الإخراج الإبداعي البيعي بتتبع Pixel وGA4 واختبارات A/B أسبوعية. بنوقف الخسران سريعًا ونضاعف الإنفاق على الفائز فقط.',
+            'النتائج زي 30x ROAS (حملة 100 ألف حققت +3 مليون) وتحسين أداء الحملات بنسبة +40% مع 40+ براند في مصر والخليج بتيجي من ربط الإخراج الإبداعي البيعي بتتبع Pixel وGA4 واختبارات A/B أسبوعية. ابعتلي لينك صفحتك على واتساب نبدأ المراجعة.',
         }
       : {
           topicLabel: 'Verified ROAS & Results',
           answer:
-            'Peak returns like 30x ROAS (EGP 100K generating EGP 3M+) and +40% efficiency lifts come from pairing commercial creative with clean Pixel/GA4 tracking and weekly A/B iteration. We cut wasted spend fast and scale winning hooks.',
+            'Peak returns like 30x ROAS (EGP 100K generating EGP 3M+) and +40% efficiency lifts across 40+ Egypt & GCC brands come from pairing commercial creative with clean Pixel/GA4 tracking and weekly A/B iteration.',
         };
   }
 
@@ -535,12 +638,12 @@ export function matchPitchAssistantAnswer(
       ? {
           topicLabel: 'الخدمات والملف التعريفي',
           answer:
-            'بقدّم 8 خدمات متكاملة: شراء الإعلانات (Meta/TikTok/Google)، استراتيجية ومحتوى السوشيال، الإخراج الإبداعي، البراندينج، إشراف التصوير، الطباعة والتغليف، المواقع التعريفية والمتاجر، وتشغيل الفعاليات الكبرى. وتقدر تحمّل الـ Media Kit PDF فورًا من الشريط السفلي.',
+            'بقدّم 8 خدمات متكاملة: شراء الإعلانات (Meta/TikTok/Google)، استراتيجية ومحتوى السوشيال، الإخراج الإبداعي، البراندينج، إشراف التصوير، الطباعة والتغليف، المواقع التعريفية والمتاجر، وتشغيل الفعاليات الكبرى — بالإضافة لدبلومة تسويق السوشيال ميديا العملية (75%).',
         }
       : {
           topicLabel: 'Services & Media Kit',
           answer:
-            'I cover 8 integrated capabilities: Performance Media Buying (Meta/TikTok/Google), Social Strategy, Creative Direction, Branding, Photography Direction, Packaging, Websites, and Live Event Operations. You can export the bilingual Media Kit PDF directly from the bottom dock.',
+            'I cover 8 integrated capabilities: Performance Media Buying (Meta/TikTok/Google), Social Strategy, Creative Direction, Branding, Photography Direction, Packaging, Websites, and Live Event Operations — plus the 75% Hands-On Social Media Marketing Diploma.',
         };
   }
 
@@ -549,7 +652,7 @@ export function matchPitchAssistantAnswer(
       ? {
           topicLabel: 'مدة التجهيز والانطلاق',
           answer:
-            'خلال 48–72 ساعة بنراجع الحساب والبيكسل وخطة المحتوى والعرض، وبتنطلق أول حملة فعلية خلال أقل من أسبوع بتقارير واضحة. جرب أداة تشخيص البراند في الصفحة أو ابعتلي على واتساب للبدء فورًا.',
+            'خلال 48–72 ساعة بنراجع الحساب والبيكسل وخطة المحتوى والعرض، وبتنطلق أول حملة فعلية خلال أقل من أسبوع بتقارير واضحة. جرب أداة تشخيص البراند في الصفحة أو ابعتلي على واتساب 01021252183 للبدء فورًا.',
         }
       : {
           topicLabel: 'Launch Timeline',
@@ -576,11 +679,11 @@ export function matchPitchAssistantAnswer(
     ? {
         topicLabel: query.trim() || 'استشارة سريعة للبراند',
         answer:
-          'سؤال ممتاز — عشان أديك رقم وخطة دقيقة تناسب نشاطك وميزانيتك (سواء في مصر أو السعودية والخليج)، جرب أداة تشخيص البراند في الصفحة أو ابعتلي تفاصيل براندك على واتساب وهرد عليك بنفس اليوم بخطوات عملية واضحة.',
+          'سؤال ممتاز — سواء بتسأل عن حملات إعلانات لبراندك في مصر أو الخليج، تشغيل فعالية، أو التقديم لدبلومة السوشيال ميديا العملية (75%)، اختار المسار المناسب بالأعلى أو ابعتلي تفاصيلك على واتساب 01021252183 وهرد عليك بخطة عملية واضحة.',
       }
     : {
         topicLabel: query.trim() || 'Quick Brand Consultation',
         answer:
-          'Great question — to map out an accurate plan for your niche and budget across Egypt or the GCC, run the 30-second Brand Diagnostic on this page or message me on WhatsApp for same-day actionable next steps.',
+          'Great question — whether you need paid media scaling in Egypt/GCC, live event operations, or the 75% hands-on Social Media Diploma, pick a quick track above or message Islam on WhatsApp (+201021252183) for actionable next steps.',
       };
 }

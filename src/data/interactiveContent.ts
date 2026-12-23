@@ -221,45 +221,64 @@ export const DIAGNOSTIC_BOTTLENECKS: Array<{
   { id: 'scaling', label: { ar: 'عايز أضاعف الميزانية بدون خسارة العائد', en: 'Need profitable budget scaling' } },
 ];
 
-export const PITCH_FAQ_ITEMS: PitchFaqItem[] = [
+export const PITCH_FAQ_ITEMS: Array<
+  PitchFaqItem & { track: 'brand' | 'events' | 'diploma' }
+> = [
+  {
+    id: 'diploma-offer',
+    track: 'diploma',
+    question: {
+      ar: 'تفاصيل دبلومة السوشيال ميديا وخصم الـ 50%؟',
+      en: 'Tell me about the Diploma & 50% offer?',
+    },
+    answer: {
+      ar: 'الدبلومة أوفلاين بالكامل (~3 شهور، بحد أقصى 20 طالبًا) وعملية بنسبة 75% على شغل حقيقي. سعر عرض الإطلاق 4,000 ج.م بدل 8,000 حتى 10 يناير 2027 على 4 دفعات، وجدية الحجز 1,000 ج.م تُخصم من السعر وتُرد كاملة لو ما اتقبلتش في المقابلة الشخصية مع إسلام. اضغط «قدّم للدبلومة الآن» بالأسفل!',
+      en: 'The diploma is 100% offline (~3 months, max 20 students) and 75% hands-on on real work. Launch price is EGP 4,000 instead of EGP 8,000 until Jan 10, 2027 in 4 installments; the EGP 1,000 deposit counts as your 1st installment and is 100% refundable if not accepted after your personal interview with Islam.',
+    },
+  },
   {
     id: 'min-budget',
-    question: { ar: 'أقل ميزانية أبدأ بيها كام؟', en: "What's the minimum ad budget?" },
+    track: 'brand',
+    question: { ar: 'أقل ميزانية إعلانات أبدأ بيها كام؟', en: "What's the minimum ad budget?" },
     answer: {
-      ar: 'في مصر بنبدأ عادة من 15,000 ج.م شهريًا، وفي السعودية والخليج من $500 إلى $1,000 لاختبار الزوايا وبناء داتا نظيفة. بعدها بنوسّع الإنفاق على الإعلانات الكسبانة بس.',
-      en: 'In Egypt we typically start from EGP 15,000/mo, and $500–$1,000/mo across KSA & GCC to validate winning hooks cleanly before scaling spend.',
+      ar: 'في مصر بنبدأ عادة من 15,000 ج.م شهريًا، وفي السعودية والخليج من $500 إلى $1,000 لاختبار الزوايا وبناء داتا نظيفة (مع خبرة إدارة ميزانيات توصل لـ 150 ألف ج.م/شهر للبراند). ابعتلي تفاصيل براندك على واتساب 01021252183 وهنرسملك خطة البداية.',
+      en: 'In Egypt we typically start from EGP 15,000/mo, and $500–$1,000/mo across KSA & GCC (scaling up to EGP 150K/mo per brand) to validate winning hooks cleanly before scaling. Message Islam on WhatsApp (+201021252183) to map your launch plan.',
     },
   },
   {
     id: 'gcc-egypt',
-    question: { ar: 'بتشتغل في السعودية والخليج ولا مصر بس؟', en: 'Do you serve KSA & GCC or Egypt only?' },
+    track: 'brand',
+    question: { ar: 'بتشتغل مع براندات السعودية والخليج؟', en: 'Do you work with KSA & GCC brands?' },
     answer: {
-      ar: 'بشتغل في مصر والسعودية والكويت والخليج من 2021 بعائد فريلانس وصل لـ 8x ROAS، وبنصيغ الإعلانات بلهجة وسلوك الشراء المناسب لكل سوق.',
-      en: 'I work across Egypt, KSA, Kuwait, and the GCC since 2021 with up to 8x freelance ROAS — tailoring messaging and offers to each market.',
+      ar: 'أيوة — اشتغلت مع أكتر من 40+ براند في مصر والسعودية والكويت والخليج منذ 2021 بإنفاق شهري من $300 إلى $10,000، وبنصيغ الإعلانات بلهجة وسلوك الشراء الخاص بكل سوق. ابعتلي لينك البراند على واتساب نبدأ بخطة مخصّصة.',
+      en: 'Yes — I have partnered with 40+ brands across Egypt, KSA, Kuwait, and the GCC since 2021 ($300–$10,000/mo ad spend), tailoring creative hooks and funnels to each market’s buying behavior.',
     },
   },
   {
     id: 'roas-proof',
+    track: 'brand',
     question: { ar: 'إزاي بتوصل لعائد زي 30x ROAS؟', en: 'How do you hit returns like 30x ROAS?' },
     answer: {
-      ar: 'بنربط المحتوى البيعي القوي بتتبع Pixel وGA4 واختبارات A/B أسبوعية (زي حملة الـ 100 ألف اللي عملت +3 مليون). قراراتنا مبنية على أرقام يومية مش تخمين.',
-      en: 'We pair conversion-first creative with Pixel/GA4 tracking and weekly A/B testing (like our EGP 100K push returning EGP 3M+). Decisions follow live data.',
+      ar: 'بنربط المحتوى البيعي القوي بتتبع Pixel وGA4 واختبارات A/B أسبوعية (زي حملة الـ 100 ألف اللي عملت +3 مليون). قراراتنا مبنية على أرقام يومية مش تخمين — ابعتلي لينك صفحتك على واتساب أراجعها معاك.',
+      en: 'We pair conversion-first creative with Pixel/GA4 tracking and weekly A/B testing (like our EGP 100K push returning EGP 3M+). Decisions follow live data — send your page link on WhatsApp for a quick review.',
     },
   },
   {
     id: 'events-ops',
+    track: 'events',
     question: { ar: 'بتغطي إيه في تشغيل الفعاليات؟', en: 'What do you handle in Event Ops?' },
     answer: {
-      ar: 'من 2022 بقود تشغيل قمم وحفلات ومعارض على مستوى الجمهورية مع Eventocity ووكالات شريكة (Business Empowerment وTOFAS) من التخطيط الميداني لإدارة الأزمات.',
-      en: 'Since 2022 I lead nationwide summits, expos, and TOFAS ceremonies with Eventocity and partner agencies — covering floor ops, crews, and live crisis control.',
+      ar: 'من 2022 بقود تشغيل قمم وحفلات ومعارض على مستوى الجمهورية مع Eventocity ووكالات شريكة (Business Empowerment وTOFAS مع SPREX اليابانية ومعارض ABC Career) من التخطيط الميداني لقيادة الفرق وإدارة الأزمات.',
+      en: 'Since 2022 I lead nationwide summits, expos, and TOFAS ceremonies with Eventocity and partner agencies — covering pre-event run-of-show, floor ops, crews, and live crisis control.',
     },
   },
   {
     id: 'launch-speed',
+    track: 'brand',
     question: { ar: 'هنطلق في قد إيه من ساعة الاتفاق؟', en: 'How fast can we launch?' },
     answer: {
-      ar: 'خلال 48–72 ساعة بنراجع الحساب والبيكسل وخطة الإعلانات، وبتبدأ أول حملة فعلية خلال أقل من أسبوع بأهداف واضحة وتقارير شفافة.',
-      en: 'Account audit, Pixel check, and creative roadmap complete in 48–72 hours, with live campaigns launching in under a week.',
+      ar: 'خلال 48–72 ساعة بنراجع الحساب والبيكسل وخطة الإعلانات، وبتبدأ أول حملة فعلية خلال أقل من أسبوع بأهداف واضحة وتقارير شفافة. ابعتلي على واتساب 01021252183 نحجز ميعاد البداية.',
+      en: 'Account audit, Pixel check, and creative roadmap complete in 48–72 hours, with live campaigns launching in under a week with transparent weekly KPIs.',
     },
   },
 ];

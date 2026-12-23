@@ -194,64 +194,100 @@ export const CredentialsAndFooter: React.FC<CredentialsAndFooterProps> = ({
         </div>
       </section>
 
-      {/* Quiet Editorial Footer with Bottom Clearance for Unified Floating Dock */}
+      {/* Quiet Editorial Footer with Navigation Mirror & Bottom Clearance for Unified Floating Dock */}
       <footer className="border-t border-white/[0.06] bg-[#0D0E10] pt-8 pb-28">
-        <div className="max-w-[1220px] mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-5">
-          <div className="flex items-center gap-3 text-sm text-[#9CA3AF]">
-            <img
-              src="/assets/webp/brand-logo-mark.webp"
-              alt=""
-              width={34}
-              height={28}
-              loading="lazy"
-              decoding="async"
-              className="h-7 w-auto object-contain shrink-0"
-            />
-            <p className="text-center sm:text-start">
-              <strong className="text-[#F5F5F7] font-extrabold">{UI_COPY.brandName[lang]}</strong>{' '}
-              <span aria-hidden="true">·</span>{' '}
-              <span dir="ltr" className="font-mono text-xs text-[#737A87]">
-                {SOCIAL_LINKS.domain}
-              </span>
-            </p>
-          </div>
+        <div className="max-w-[1220px] mx-auto px-5 sm:px-8 space-y-6">
+          {/* Quick Section Navigation Mirror */}
+          <nav
+            aria-label={lang === 'ar' ? 'روابط سريعة للأقسام' : 'Quick section links'}
+            data-testid="footer-quick-nav"
+            className="flex flex-wrap items-center justify-center sm:justify-between gap-x-6 gap-y-2 pb-5 border-b border-white/[0.05] text-xs sm:text-sm font-bold text-[#9CA3AF]"
+          >
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+              <a href="#results" className="hover:text-[#F5F5F7] transition-colors py-1">
+                {UI_COPY.nav.results[lang]}
+              </a>
+              <a href="#work" className="hover:text-[#F5F5F7] transition-colors py-1">
+                {UI_COPY.nav.work[lang]}
+              </a>
+              <a href="#services" className="hover:text-[#F5F5F7] transition-colors py-1">
+                {UI_COPY.nav.services[lang]}
+              </a>
+              <a href="#events" className="hover:text-[#F5F5F7] transition-colors py-1">
+                {UI_COPY.nav.experience[lang]}
+              </a>
+              <a href="#roi-estimator" className="hover:text-[#F5F5F7] transition-colors py-1">
+                {lang === 'ar' ? 'تشخيص البراند والعائد' : 'Diagnostic & ROI'}
+              </a>
+              <a href="#diploma" className="text-[#FF3B9A] hover:text-[#FF9E1B] transition-colors py-1">
+                {UI_COPY.nav.diploma[lang]}
+              </a>
+              <a href="#contact" className="hover:text-[#F5F5F7] transition-colors py-1">
+                {UI_COPY.nav.contact[lang]}
+              </a>
+            </div>
+            <span className="text-xs font-mono text-[#737A87]">
+              {lang === 'ar' ? '40+ براند في مصر والخليج' : '40+ Brands across Egypt & GCC'}
+            </span>
+          </nav>
 
-          <div className="flex flex-wrap items-center justify-center gap-5 text-sm font-bold text-[#9CA3AF]">
-            <a
-              href={SOCIAL_LINKS.instagram}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 hover:text-[#FF3B9A] transition-colors min-h-[40px]"
-            >
-              <InstagramIcon className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'إنستجرام' : 'Instagram'}</span>
-            </a>
-            <a
-              href={SOCIAL_LINKS.facebook}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 hover:text-[#FF3B9A] transition-colors min-h-[40px]"
-            >
-              <FacebookIcon className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'فيسبوك' : 'Facebook'}</span>
-            </a>
-            <a
-              href={SOCIAL_LINKS.linkedin}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 hover:text-[#FF3B9A] transition-colors min-h-[40px]"
-            >
-              <LinkedInIcon className="w-4 h-4" />
-              <span>LinkedIn</span>
-            </a>
-            <PWAInstallButton lang={lang} variant="footer" />
-            <a
-              href="#top"
-              className="inline-flex items-center gap-1 text-[#F5F5F7] hover:text-[#FF3B9A] transition-colors min-h-[40px]"
-            >
-              <span>{UI_COPY.contact.backToTop[lang]}</span>
-              <ArrowUp className="w-4 h-4" aria-hidden="true" />
-            </a>
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+            <div className="flex items-center gap-3 text-sm text-[#9CA3AF]">
+              <img
+                src="/assets/webp/brand-logo-mark.webp"
+                alt=""
+                width={34}
+                height={28}
+                loading="lazy"
+                decoding="async"
+                className="h-7 w-auto object-contain shrink-0"
+              />
+              <p className="text-center sm:text-start">
+                <strong className="text-[#F5F5F7] font-extrabold">{UI_COPY.brandName[lang]}</strong>{' '}
+                <span aria-hidden="true">·</span>{' '}
+                <span dir="ltr" className="font-mono text-xs text-[#737A87]">
+                  {SOCIAL_LINKS.domain}
+                </span>
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-5 text-sm font-bold text-[#9CA3AF]">
+              <a
+                href={SOCIAL_LINKS.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-[#FF3B9A] transition-colors min-h-[40px]"
+              >
+                <InstagramIcon className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'إنستجرام' : 'Instagram'}</span>
+              </a>
+              <a
+                href={SOCIAL_LINKS.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-[#FF3B9A] transition-colors min-h-[40px]"
+              >
+                <FacebookIcon className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'فيسبوك' : 'Facebook'}</span>
+              </a>
+              <a
+                href={SOCIAL_LINKS.linkedin}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-[#FF3B9A] transition-colors min-h-[40px]"
+              >
+                <LinkedInIcon className="w-4 h-4" />
+                <span>LinkedIn</span>
+              </a>
+              <PWAInstallButton lang={lang} variant="footer" />
+              <a
+                href="#top"
+                className="inline-flex items-center gap-1 text-[#F5F5F7] hover:text-[#FF3B9A] transition-colors min-h-[40px]"
+              >
+                <span>{UI_COPY.contact.backToTop[lang]}</span>
+                <ArrowUp className="w-4 h-4" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </div>
       </footer>

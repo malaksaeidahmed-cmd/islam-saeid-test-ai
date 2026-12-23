@@ -31,12 +31,14 @@ import {
   formatCounterValue,
 } from './portfolio';
 import {
+  buildQuickQualificationWhatsAppMessage,
   buildWhatsAppUrl,
   estimateCampaignRoi,
   formatMoneyCompact,
   generateBrandDiagnostic,
   getAvailabilityText,
   getContextualWhatsAppMessage,
+  isDiplomaIntent,
   matchPitchAssistantAnswer,
 } from './conversion';
 import {
@@ -44,8 +46,10 @@ import {
   buildProjectShareUrl,
   buildWorkHash,
   parseInitialLang,
+  parseSectionIdFromHash,
   parseWorkIdFromHash,
 } from './deepLink';
+import { buildSystemInstruction } from './pitchPrompt';
 
 test('dataset integrity: 26 works, 32 client logos (8 GCC + 24 Egypt), 40+ brands copy, 8 services, 4 proof stats, 5 timeline items & Eventocity attribution', () => {
   assert.equal(PORTFOLIO_WORKS.length, 26);
@@ -95,16 +99,21 @@ test('dataset integrity: 26 works, 32 client logos (8 GCC + 24 Egypt), 40+ brand
   assert.ok(EVENTS_LIST[1].partner.ar.includes('SPREX اليابانية'));
 });
 
-test('interactive conversion datasets: before/after, ROI, Brand Diagnostic & Event Ops metrics', () => {
+test('interactive conversion datasets: before/after, ROI, Brand Diagnostic, Event Ops & 01/08-08/08 chapters', () => {
   assert.equal(BEFORE_AFTER_STUDIES.length, 3);
   assert.equal(ROI_INDUSTRIES.length, 4);
-  assert.equal(PITCH_FAQ_ITEMS.length, 5);
+  assert.equal(PITCH_FAQ_ITEMS.length, 6);
   assert.equal(DIAGNOSTIC_GOALS.length, 4);
   assert.equal(DIAGNOSTIC_MARKETS.length, 3);
   assert.equal(DIAGNOSTIC_BUDGETS.length, 3);
   assert.equal(DIAGNOSTIC_BOTTLENECKS.length, 4);
   assert.equal(EVENT_OPS_METRICS.length, 4);
   assert.equal(EVENT_OPS_CAPABILITIES.length, 4);
+
+  assert.equal(UI_COPY.sections.hero, '01 / 08');
+  assert.equal(UI_COPY.sections.roi, '06 / 08');
+  assert.equal(UI_COPY.sections.diploma, '07 / 08');
+  assert.equal(UI_COPY.sections.contact, '08 / 08');
 });
 
 test('category counts add up to 26 and filterWorks matches counts', () => {
@@ -217,18 +226,24 @@ test('deep-link parser and shareable URL builder support GitHub Pages static rou
   assert.equal(parseWorkIdFromHash('#work/non-existent-id', validIds), null);
   assert.equal(parseWorkIdFromHash('#contact', validIds), null);
 
+  assert.equal(parseSectionIdFromHash('#diploma'), 'diploma');
+  assert.equal(parseSectionIdFromHash('#diploma-form'), 'diploma-form');
+  assert.equal(parseSectionIdFromHash('#roi-estimator'), 'roi-estimator');
+  assert.equal(parseSectionIdFromHash('#work/campaigns-woody'), null);
+  assert.equal(parseSectionIdFromHash('#unknown-section'), null);
+
   assert.equal(buildWorkHash('campaigns-woody'), '#work/campaigns-woody');
   assert.equal(
     buildProjectShareUrl('https://islamsaeid.me', '/', 'en', 'website-as-international'),
     'https://islamsaeid.me/?lang=en#work/website-as-international'
   );
   assert.equal(
-    buildLangUrl('https://islamsaeid.me', '/', 'ar', '#events'),
-    'https://islamsaeid.me/?lang=ar#events'
+    buildLangUrl('https://islamsaeid.me', '/', 'ar', '#diploma'),
+    'https://islamsaeid.me/?lang=ar#diploma'
   );
 });
 
-test('live availability badge resolves current month and hybrid pitch assistant matches all core intents', () => {
+test('live availability badge resolves current month and upgraded strategic assistant matches Brands, Events, Diploma & HICMIS', () => {
   const decDate = new Date(2026, 11, 22);
   assert.equal(getAvailabilityText('ar', decDate), 'متاح حالياً لمشروعين جدد في ديسمبر');
   assert.equal(getAvailabilityText('en', decDate), 'Available for 2 new projects in December');
@@ -243,5 +258,37 @@ test('live availability badge resolves current month and hybrid pitch assistant 
   assert.ok(caseMatch.answer.includes('3,400+'));
 
   const servicesMatch = matchPitchAssistantAnswer('Can I get your Media Kit PDF and services?', 'en');
-  assert.ok(servicesMatch.answer.includes('Media Kit'));
+  assert.ok(servicesMatch.answer.includes('Diploma'));
+
+  assert.equal(isDiplomaIntent('تفاصيل الدبلومة وجدية الحجز؟'), true);
+  assert.equal(isDiplomaIntent('How much is the diploma tuition?'), true);
+  const diplomaMatch = matchPitchAssistantAnswer('عايز أعرف تفاصيل الدبلومة وخصم الـ 50%', 'ar');
+  assert.equal(diplomaMatch.suggestDiplomaCta, true);
+  assert.ok(diplomaMatch.answer.includes('4,000'));
+  assert.ok(diplomaMatch.answer.includes('1,000'));
+
+  const credsMatch = matchPitchAssistantAnswer('إيه شهاداتك ومؤهلك الجامعي؟', 'ar');
+  assert.ok(credsMatch.answer.includes('HICMIS'));
+
+  const brandQuickMsg = buildQuickQualificationWhatsAppMessage('ar', {
+    track: 'brand',
+    primaryOption: 'السعودية',
+    secondaryOption: '40–100 ألف ج.م',
+    note: 'متجر عطور',
+  });
+  assert.ok(brandQuickMsg.includes('السعودية'));
+  assert.ok(brandQuickMsg.includes('متجر عطور'));
+
+  const eventQuickMsg = buildQuickQualificationWhatsAppMessage('en', {
+    track: 'events',
+    primaryOption: 'Summit / Conference',
+    secondaryOption: '2,000+ guests',
+  });
+  assert.ok(eventQuickMsg.includes('Summit / Conference'));
+
+  const systemPrompt = buildSystemInstruction('ar');
+  assert.ok(systemPrompt.includes('HICMIS'));
+  assert.ok(systemPrompt.includes('40+'));
+  assert.ok(systemPrompt.includes('EGP 4,000'));
+  assert.ok(systemPrompt.includes('January 10, 2027'));
 });

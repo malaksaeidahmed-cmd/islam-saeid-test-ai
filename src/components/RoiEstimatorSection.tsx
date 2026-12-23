@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Calculator, Compass } from 'lucide-react';
-import type { Lang } from '../data/content';
+import { UI_COPY, type Lang } from '../data/content';
 import { ROI_INDUSTRIES } from '../data/interactiveContent';
 import {
   buildWhatsAppUrl,
@@ -73,6 +73,12 @@ export const RoiEstimatorSection: React.FC<RoiEstimatorSectionProps> = ({ lang }
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-7 border-b border-white/[0.06]">
             <div className="max-w-2xl">
               <div className="flex items-center gap-2.5 text-sm font-bold text-[#FF3B9A] mb-2">
+                <span dir="ltr" className="font-mono text-[#FF3B9A] tabular-nums">
+                  {UI_COPY.sections.roi}
+                </span>
+                <span aria-hidden="true" className="text-[#343944]">
+                  /
+                </span>
                 {activeTab === 'diagnostic' ? (
                   <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
                 ) : (

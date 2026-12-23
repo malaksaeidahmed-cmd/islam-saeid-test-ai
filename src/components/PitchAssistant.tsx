@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
+  ArrowDownLeft,
+  ArrowDownRight,
+  GraduationCap,
   Loader2,
   MessageSquareText,
   RotateCcw,
@@ -11,9 +14,12 @@ import {
 import type { Lang } from '../data/content';
 import { PITCH_FAQ_ITEMS } from '../data/interactiveContent';
 import {
+  buildQuickQualificationWhatsAppMessage,
   buildWhatsAppUrl,
   getContextualWhatsAppMessage,
+  isDiplomaIntent,
   matchPitchAssistantAnswer,
+  type QuickTrackId,
 } from '../utils/conversion';
 import {
   resolveClientGeminiKey,
@@ -33,15 +39,65 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   isError?: boolean;
+  showDiplomaJump?: boolean;
 }
 
 const LIVE_STREAM_TIMEOUT_MS = 45_000;
 
+const BRAND_MARKET_OPTIONS = {
+  ar: ['مصر', 'السعودية', 'الخليج (GCC)'],
+  en: ['Egypt', 'Saudi Arabia', 'GCC'],
+} as const;
+
+const BRAND_BUDGET_OPTIONS = {
+  ar: ['15–40 ألف ج.م', '40–100 ألف ج.م', '+100 ألف ج.م / $1,500+'],
+  en: ['EGP 15K–40K', 'EGP 40K–100K', 'EGP 100K+ / $1.5K+'],
+} as const;
+
+const EVENT_TYPE_OPTIONS = {
+  ar: ['قمة / مؤتمر', 'حفل تكريم', 'معرض توظيف', 'فعالية براند'],
+  en: ['Summit / Conference', 'Award Ceremony', 'Career Expo', 'Brand Activation'],
+} as const;
+
+const EVENT_SCALE_OPTIONS = {
+  ar: ['حتى 500 حضور', '500 – 2,000 حضور', '+2,000 حضور'],
+  en: ['Up to 500 guests', '500 – 2,000 guests', '2,000+ guests'],
+} as const;
+
+const DIPLOMA_QUICK_PROMPTS = [
+  {
+    id: 'diploma-offer',
+    ar: 'تفاصيل الدبلومة وخصم الـ 50%؟',
+    en: 'Diploma details & 50% offer?',
+  },
+  {
+    id: 'diploma-deposit',
+    ar: 'هل مبلغ الـ 1,000 جنيه جدية الحجز بيرجع؟',
+    en: 'Is the EGP 1,000 deposit refundable?',
+  },
+  {
+    id: 'diploma-interview',
+    ar: 'إزاي المقابلة الشخصية مع إسلام بتتم؟',
+    en: 'How does the personal interview work?',
+  },
+] as const;
+
 export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onClose }) => {
+  const isAr = lang === 'ar';
+  const [activeTrack, setActiveTrack] = useState<QuickTrackId>('brand');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [customInput, setCustomInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [lastTopic, setLastTopic] = useState<string>('');
+  const [showDiplomaJumpFooter, setShowDiplomaJumpFooter] = useState(false);
+
+  // Fast lead qualification selectors (Brands & Events)
+  const [brandMarketIdx, setBrandMarketIdx] = useState(0);
+  const [brandBudgetIdx, setBrandBudgetIdx] = useState(1);
+  const [eventTypeIdx, setEventTypeIdx] = useState(0);
+  const [eventScaleIdx, setEventScaleIdx] = useState(1);
+  const [quickNote, setQuickNote] = useState('');
+
   const abortRef = useRef<AbortController | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -68,13 +124,35 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
     };
   }, []);
 
+  const handleJumpToDiplomaForm = () => {
+    playMicroSound('open');
+    onClose();
+    window.setTimeout(() => {
+      const target =
+        document.getElementById('diploma-form') ?? document.getElementById('diploma');
+      if (target) {
+        target.scrollIntoView({
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      }
+      try {
+        const url = new URL(window.location.href);
+        url.hash = '#diploma';
+        window.history.replaceState(null, '', url.toString());
+      } catch {
+        // Ignore history restrictions
+      }
+    }, 90);
+  };
+
   /**
    * Hybrid Live Gemini Assistant (GitHub Pages + Express Server):
    * - On static GitHub Pages builds where VITE_GEMINI_API_KEY is injected at build time,
-   *   streams directly from the Gemini Interactions API with full conversation history.
+   *   streams directly from Gemini 2.5 Flash with full conversation history.
    * - On full-stack environments without VITE_GEMINI_API_KEY, streams from server-side /api/pitch.
-   * - Falls back cleanly to deterministic local answers only when no key is available
-   *   or when the static-host API call fails.
+   * - Falls back cleanly to deterministic local answers (including Diploma, 40+ brands & HICMIS)
+   *   when no key is available or when the static-host API call fails.
    */
   const sendQuestion = async (questionText: string, presetId?: string) => {
     const trimmed = questionText.trim();
@@ -87,9 +165,17 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
     const userMsgId = `u-${Date.now()}`;
     const assistantMsgId = `a-${Date.now() + 1}`;
     const preset = presetId ? PITCH_FAQ_ITEMS.find((item) => item.id === presetId) : undefined;
-    const staticFallbackReply = preset
-      ? preset.answer[lang]
-      : matchPitchAssistantAnswer(trimmed, lang).answer;
+    const matchedLocal = matchPitchAssistantAnswer(trimmed, lang);
+    const staticFallbackReply = preset ? preset.answer[lang] : matchedLocal.answer;
+    const diplomaRelated =
+      activeTrack === 'diploma' ||
+      preset?.track === 'diploma' ||
+      Boolean(matchedLocal.suggestDiplomaCta) ||
+      isDiplomaIntent(trimmed);
+
+    if (diplomaRelated) {
+      setShowDiplomaJumpFooter(true);
+    }
 
     const historySnapshot = messages
       .filter((m) => !m.isError && m.text.trim().length > 0)
@@ -100,7 +186,7 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
     setMessages((prev) => [
       ...prev,
       { id: userMsgId, role: 'user', text: trimmed },
-      { id: assistantMsgId, role: 'assistant', text: '' },
+      { id: assistantMsgId, role: 'assistant', text: '', showDiplomaJump: diplomaRelated },
     ]);
     setIsStreaming(true);
     playMicroSound(presetId ? 'filter' : 'open');
@@ -108,8 +194,14 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
     const timeoutId = window.setTimeout(() => controller.abort(), LIVE_STREAM_TIMEOUT_MS);
 
     const updateAssistantMsg = (text: string, isError = false) => {
+      const mentionsDiploma = diplomaRelated || isDiplomaIntent(text);
+      if (mentionsDiploma) {
+        setShowDiplomaJumpFooter(true);
+      }
       setMessages((prev) =>
-        prev.map((m) => (m.id === assistantMsgId ? { ...m, text, isError } : m))
+        prev.map((m) =>
+          m.id === assistantMsgId ? { ...m, text, isError, showDiplomaJump: mentionsDiploma } : m
+        )
       );
     };
 
@@ -210,12 +302,7 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
         }
 
         if (!accumulated.trim()) {
-          updateAssistantMsg(
-            lang === 'ar'
-              ? 'لم يتم استلام إجابة واضحة. جرّب إعادة المحاولة.'
-              : 'No response was received. Please try again.',
-            true
-          );
+          updateAssistantMsg(staticFallbackReply, false);
         }
         return;
       }
@@ -224,13 +311,7 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
       if (contentType.includes('application/json')) {
         const data = (await response.json()) as { answer?: string; error?: string };
         if (!response.ok || data.error) {
-          updateAssistantMsg(
-            data.error ||
-              (lang === 'ar'
-                ? 'تعذر الاتصال بالمساعد الذكي حالياً. جرّب مرة أخرى.'
-                : 'Could not reach the AI assistant right now. Please try again.'),
-            true
-          );
+          updateAssistantMsg(staticFallbackReply, false);
           return;
         }
         const answer = (data.answer ?? '').trim();
@@ -250,10 +331,8 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
           ? lang === 'ar'
             ? 'انتهى وقت الاستجابة. جرّب إرسال سؤالك مرة أخرى أو تواصل واتساب.'
             : 'Response timed out. Please retry or reach out on WhatsApp.'
-          : lang === 'ar'
-            ? 'تعذر الاتصال حالياً. تأكد من الإنترنت وجرّب مرة أخرى أو تواصل واتساب.'
-            : 'Connection error. Please retry or continue on WhatsApp.',
-        true
+          : staticFallbackReply,
+        isAbort
       );
     } finally {
       window.clearTimeout(timeoutId);
@@ -277,36 +356,66 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
     setIsStreaming(false);
     setMessages([]);
     setLastTopic('');
+    setShowDiplomaJumpFooter(activeTrack === 'diploma');
     playMicroSound('tap');
     inputRef.current?.focus();
   };
 
-  const whatsAppUrl = buildWhatsAppUrl(
-    getContextualWhatsAppMessage(lang, {
-      source: 'pitch',
-      customDetail: lastTopic || undefined,
-    })
-  );
+  const handleSelectTrack = (track: QuickTrackId) => {
+    setActiveTrack(track);
+    if (track === 'diploma') {
+      setShowDiplomaJumpFooter(true);
+    }
+    playMicroSound('filter');
+  };
+
+  const quickWhatsAppMessage =
+    messages.length === 0 && (activeTrack === 'brand' || activeTrack === 'events')
+      ? buildQuickQualificationWhatsAppMessage(lang, {
+          track: activeTrack,
+          primaryOption:
+            activeTrack === 'brand'
+              ? BRAND_MARKET_OPTIONS[lang][brandMarketIdx]
+              : EVENT_TYPE_OPTIONS[lang][eventTypeIdx],
+          secondaryOption:
+            activeTrack === 'brand'
+              ? BRAND_BUDGET_OPTIONS[lang][brandBudgetIdx]
+              : EVENT_SCALE_OPTIONS[lang][eventScaleIdx],
+          note: quickNote,
+        })
+      : getContextualWhatsAppMessage(lang, {
+          source: activeTrack === 'events' ? 'events' : 'pitch',
+          customDetail: lastTopic || undefined,
+        });
+
+  const whatsAppUrl = buildWhatsAppUrl(quickWhatsAppMessage);
+
+  const visibleStarters =
+    activeTrack === 'events'
+      ? PITCH_FAQ_ITEMS.filter((i) => i.track === 'events' || i.id === 'launch-speed')
+      : PITCH_FAQ_ITEMS.filter((i) => i.track === 'brand' || i.id === 'diploma-offer');
+
+  const shouldShowDiplomaAction = activeTrack === 'diploma' || showDiplomaJumpFooter;
 
   return (
     <AnimatePresence>
       {open && (
         <motion.div
           role="dialog"
-          aria-label={lang === 'ar' ? 'مساعد الأعمال الذكي' : 'Smart Business AI Assistant'}
+          aria-label={isAr ? 'مساعد إسلام الاستراتيجي' : 'Islam’s Strategic AI Assistant'}
           data-testid="pitch-assistant-panel"
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
           transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="pointer-events-auto mb-3 w-[calc(100vw-2rem)] max-w-[430px] rounded-2xl bg-[#18191C] border border-white/[0.12] shadow-2xl shadow-black/85 overflow-hidden overscroll-contain flex flex-col"
+          className="pointer-events-auto mb-3 w-[calc(100vw-2rem)] max-w-[440px] rounded-2xl bg-[#18191C] border border-white/[0.12] shadow-2xl shadow-black/85 overflow-hidden overscroll-contain flex flex-col"
         >
           {/* Header */}
           <div className="px-4 py-3 bg-[#111214] border-b border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <MessageSquareText className="w-4 h-4 text-[#FF3B9A] shrink-0" aria-hidden="true" />
               <span className="text-sm font-extrabold text-[#F5F5F7] truncate">
-                {lang === 'ar' ? 'مساعد إسلام الاستراتيجي' : 'Islam’s AI Strategist'}
+                {isAr ? 'مساعد إسلام الاستراتيجي' : 'Islam’s AI Strategist'}
               </span>
             </div>
 
@@ -315,7 +424,7 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
                 <button
                   type="button"
                   onClick={handleResetChat}
-                  aria-label={lang === 'ar' ? 'محادثة جديدة' : 'New conversation'}
+                  aria-label={isAr ? 'محادثة جديدة' : 'New conversation'}
                   className="h-8 px-2 rounded-lg hover:bg-white/[0.06] text-[#9CA3AF] hover:text-[#F5F5F7] inline-flex items-center gap-1 text-xs font-bold cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -324,7 +433,7 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
               <button
                 type="button"
                 onClick={onClose}
-                aria-label={lang === 'ar' ? 'إغلاق المساعد' : 'Close assistant'}
+                aria-label={isAr ? 'إغلاق المساعد' : 'Close assistant'}
                 className="w-8 h-8 rounded-lg hover:bg-white/[0.06] text-[#9CA3AF] hover:text-[#F5F5F7] grid place-items-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -332,36 +441,212 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
             </div>
           </div>
 
-          {/* Conversation Scroll Area */}
+          {/* 3-Track Quick Intent Switcher (Segmented Hairline Bar — Zero Pill Clutter) */}
+          <div
+            role="tablist"
+            aria-label={isAr ? 'اختر مسار الاستفسار' : 'Select inquiry track'}
+            className="grid grid-cols-3 bg-[#111214]/90 border-b border-white/[0.06] text-xs font-bold shrink-0"
+          >
+            {(
+              [
+                { id: 'brand', ar: 'براندات وإعلانات', en: 'Brands & Ads' },
+                { id: 'events', ar: 'تشغيل فعاليات', en: 'Event Ops' },
+                { id: 'diploma', ar: 'الدبلومة (50%)', en: 'Diploma (50%)' },
+              ] as const
+            ).map((tab) => {
+              const selected = activeTrack === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  data-testid={`pitch-track-${tab.id}`}
+                  aria-selected={selected}
+                  onClick={() => handleSelectTrack(tab.id)}
+                  className={`py-2.5 px-2 text-center transition-colors border-b-2 cursor-pointer whitespace-nowrap ${
+                    selected
+                      ? 'border-[#FF3B9A] text-[#F5F5F7] bg-white/[0.03]'
+                      : 'border-transparent text-[#9CA3AF] hover:text-[#E5E7EB]'
+                  }`}
+                >
+                  {tab[lang]}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Conversation & Quick Qualification Scroll Area */}
           <div
             data-testid="pitch-answer-box"
             aria-live="polite"
-            className="p-4 space-y-3 max-h-[54vh] min-h-[210px] overflow-y-auto overscroll-contain"
+            className="p-4 space-y-3 max-h-[50vh] min-h-[220px] overflow-y-auto overscroll-contain"
           >
-            {/* Welcome Greeting & Starter Chips */}
             {messages.length === 0 ? (
-              <div className="space-y-3">
-                <div className="rounded-xl bg-[#111214] border border-white/[0.08] p-3.5">
-                  <p className="text-xs sm:text-sm text-[#E5E7EB] leading-relaxed">
-                    {lang === 'ar'
-                      ? 'أهلاً بك! اسألني أي سؤال عن مشروعك، ميزانيتك الإعلانية، المنصة الأنسب لنشاطك في مصر أو الخليج، أو تفاصيل شغل إسلام — وهجاوبك بخطة واضحة ومباشرة.'
-                      : 'Welcome! Ask me anything about your brand, ad budget, best channel mix for Egypt or the GCC, or Islam’s past campaign results for tailored advice.'}
-                  </p>
-                </div>
+              activeTrack === 'diploma' ? (
+                /* Diploma Track Quick Brief & Direct Prompts */
+                <div className="space-y-3" data-testid="pitch-diploma-track-view">
+                  <div className="rounded-xl bg-[#111214] border border-[#FF3B9A]/30 p-3.5 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-[#FF9E1B]">
+                      <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        {isAr
+                          ? 'دبلومة تسويق السوشيال ميديا — عملية 75%'
+                          : 'Social Media Marketing Diploma — 75% Hands-On'}
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#E5E7EB] leading-relaxed">
+                      {isAr
+                        ? 'أوفلاين بالكامل (~3 شهور · حد أقصى 20 طالبًا). عرض الإطلاق 4,000 ج.م بدل 8,000 حتى 10 يناير 2027 على 4 دفعات، وجدية الحجز 1,000 ج.م تُخصم من السعر وتُرد كاملة لو ما اتقبلتش في المقابلة الشخصية مع إسلام.'
+                        : '100% offline (~3 months · max 20 seats). Launch offer: EGP 4,000 instead of EGP 8,000 until Jan 10, 2027 in 4 installments. EGP 1,000 deposit counts as 1st installment & is 100% refundable if not accepted.'}
+                    </p>
+                  </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {PITCH_FAQ_ITEMS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => void sendQuestion(item.question[lang], item.id)}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#111214] border border-white/[0.08] hover:border-[#FF3B9A]/70 text-xs font-bold text-[#D4D8E0] hover:text-white transition-colors text-start cursor-pointer"
-                    >
-                      {item.question[lang]}
-                    </button>
-                  ))}
+                  <div className="flex flex-wrap gap-1.5">
+                    {DIPLOMA_QUICK_PROMPTS.map((q) => (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() =>
+                          void sendQuestion(q[lang], q.id === 'diploma-offer' ? 'diploma-offer' : undefined)
+                        }
+                        className="px-2.5 py-1.5 rounded-lg bg-[#111214] border border-white/[0.08] hover:border-[#FF3B9A]/70 text-xs font-bold text-[#D4D8E0] hover:text-white transition-colors text-start cursor-pointer"
+                      >
+                        {q[lang]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                /* Fast Lead Qualifier for Brands & Event Ops + Starter Questions */
+                <div className="space-y-3" data-testid={`pitch-qualifier-${activeTrack}`}>
+                  <div className="rounded-xl bg-[#111214] border border-white/[0.08] p-3.5 space-y-3">
+                    <p className="text-xs font-extrabold text-[#F5F5F7]">
+                      {activeTrack === 'brand'
+                        ? isAr
+                          ? 'تأهيل سريع لبراندك (تجهيز رسالة واتساب في 10 ثواني):'
+                          : 'Fast Brand Brief (ready-to-send WhatsApp plan in 10s):'
+                        : isAr
+                          ? 'تأهيل سريع لتشغيل فعاليتك (Eventocity & Partner Ops):'
+                          : 'Fast Event Operations Brief (Nationwide Ground Ops):'}
+                    </p>
+
+                    <div className="space-y-2">
+                      <span className="block text-[11px] font-bold text-[#9CA3AF]">
+                        {activeTrack === 'brand'
+                          ? isAr
+                            ? '1. السوق المستهدف'
+                            : '1. Target Market'
+                          : isAr
+                            ? '1. نوع الفعالية'
+                            : '1. Event Format'}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(activeTrack === 'brand'
+                          ? BRAND_MARKET_OPTIONS[lang]
+                          : EVENT_TYPE_OPTIONS[lang]
+                        ).map((opt, idx) => {
+                          const active =
+                            activeTrack === 'brand'
+                              ? brandMarketIdx === idx
+                              : eventTypeIdx === idx;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                if (activeTrack === 'brand') setBrandMarketIdx(idx);
+                                else setEventTypeIdx(idx);
+                                playMicroSound('tap');
+                              }}
+                              className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#FF3B9A]/15 border-[#FF3B9A] text-white'
+                                  : 'bg-[#18191C] border-white/[0.08] text-[#9CA3AF] hover:text-[#F5F5F7]'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="block text-[11px] font-bold text-[#9CA3AF]">
+                        {activeTrack === 'brand'
+                          ? isAr
+                            ? '2. الميزانية الشهرية التقريبية'
+                            : '2. Estimated Monthly Ad Spend'
+                          : isAr
+                            ? '2. حجم الحضور المتوقع'
+                            : '2. Expected Attendance'}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(activeTrack === 'brand'
+                          ? BRAND_BUDGET_OPTIONS[lang]
+                          : EVENT_SCALE_OPTIONS[lang]
+                        ).map((opt, idx) => {
+                          const active =
+                            activeTrack === 'brand'
+                              ? brandBudgetIdx === idx
+                              : eventScaleIdx === idx;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                if (activeTrack === 'brand') setBrandBudgetIdx(idx);
+                                else setEventScaleIdx(idx);
+                                playMicroSound('tap');
+                              }}
+                              className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#FF3B9A]/15 border-[#FF3B9A] text-white'
+                                  : 'bg-[#18191C] border-white/[0.08] text-[#9CA3AF] hover:text-[#F5F5F7]'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={quickNote}
+                      onChange={(e) => setQuickNote(e.target.value)}
+                      maxLength={140}
+                      placeholder={
+                        activeTrack === 'brand'
+                          ? isAr
+                            ? 'اختياري: اسم البراند أو مجالك (مثال: ملابس، مطعم، عيادة)...'
+                            : 'Optional: Brand name or niche (e.g. F&B, clinic, fashion)...'
+                          : isAr
+                            ? 'اختياري: المدينة أو موعد الفعالية التقريبي...'
+                            : 'Optional: City or tentative event month...'
+                      }
+                      className="w-full h-9 px-3 rounded-lg bg-[#18191C] border border-white/[0.08] focus:border-[#FF3B9A] text-xs text-[#F5F5F7] placeholder:text-[#737A87] outline-none"
+                    />
+                  </div>
+
+                  {/* Quick FAQ Starters */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {visibleStarters.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => void sendQuestion(item.question[lang], item.id)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#111214] border border-white/[0.08] hover:border-[#FF3B9A]/70 text-xs font-bold text-[#D4D8E0] hover:text-white transition-colors text-start cursor-pointer"
+                      >
+                        {item.question[lang]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
             ) : (
               <div className="space-y-3">
                 {messages.map((msg) => {
@@ -386,7 +671,7 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
                         {isEmptyStreaming ? (
                           <span className="inline-flex items-center gap-2 text-[#9CA3AF]">
                             <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF3B9A]" />
-                            <span>{lang === 'ar' ? 'جاري التحليل والرد...' : 'Thinking...'}</span>
+                            <span>{isAr ? 'جاري التحليل والرد...' : 'Thinking...'}</span>
                           </span>
                         ) : msg.isError ? (
                           <span className="flex items-start gap-2">
@@ -405,8 +690,8 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
             )}
           </div>
 
-          {/* Input Bar + Direct WhatsApp Handoff */}
-          <div className="p-3.5 pt-2.5 bg-[#111214]/60 border-t border-white/[0.06] space-y-2.5 shrink-0">
+          {/* Input Bar + Direct Diploma Form Jump CTA + Tailored WhatsApp Handoff */}
+          <div className="p-3.5 pt-2.5 bg-[#111214]/60 border-t border-white/[0.06] space-y-2 shrink-0">
             <form onSubmit={handleSubmit} className="flex items-center gap-2">
               <input
                 ref={inputRef}
@@ -415,16 +700,20 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
                 onChange={(e) => setCustomInput(e.target.value)}
                 maxLength={500}
                 placeholder={
-                  lang === 'ar'
-                    ? 'اكتب تفاصيل نشاطك أو سؤالك هنا...'
-                    : 'Describe your brand, niche, or budget...'
+                  activeTrack === 'diploma'
+                    ? isAr
+                      ? 'اسأل أي سؤال عن الدبلومة أو المقابلة...'
+                      : 'Ask anything about the Diploma or interview...'
+                    : isAr
+                      ? 'اكتب سؤالك عن نشاطك، الميزانية، أو الدبلومة...'
+                      : 'Ask about your brand, event, or Diploma...'
                 }
                 className="flex-1 h-10 px-3 rounded-lg bg-[#111214] border border-white/[0.1] focus:border-[#FF3B9A] text-xs sm:text-sm text-[#F5F5F7] placeholder:text-[#737A87] outline-none"
               />
               <button
                 type="submit"
                 disabled={isStreaming || !customInput.trim()}
-                aria-label={lang === 'ar' ? 'إرسال السؤال' : 'Submit question'}
+                aria-label={isAr ? 'إرسال السؤال' : 'Submit question'}
                 className="w-10 h-10 rounded-lg bg-[#111214] border border-white/[0.1] hover:border-[#FF3B9A] disabled:opacity-45 text-[#FF3B9A] grid place-items-center shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
               >
                 {isStreaming ? (
@@ -435,16 +724,50 @@ export const PitchAssistant: React.FC<PitchAssistantProps> = ({ lang, open, onCl
               </button>
             </form>
 
+            {shouldShowDiplomaAction && (
+              <button
+                type="button"
+                data-testid="pitch-diploma-jump-btn"
+                onClick={handleJumpToDiplomaForm}
+                className="w-full h-10 px-4 rounded-xl bg-[#18191C] border border-[#FF3B9A]/70 hover:bg-[#FF3B9A]/15 text-[#F5F5F7] font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <GraduationCap className="w-4 h-4 text-[#FF9E1B] shrink-0" aria-hidden="true" />
+                <span>
+                  {isAr
+                    ? 'قدّم للدبلومة الآن — انتقل لفورم التقديم'
+                    : 'Apply for Diploma — Jump to Form'}
+                </span>
+                {isAr ? (
+                  <ArrowDownLeft className="w-4 h-4 text-[#FF3B9A] shrink-0" aria-hidden="true" />
+                ) : (
+                  <ArrowDownRight className="w-4 h-4 text-[#FF3B9A] shrink-0" aria-hidden="true" />
+                )}
+              </button>
+            )}
+
             <a
               href={whatsAppUrl}
               target="_blank"
               rel="noopener noreferrer"
+              data-testid="pitch-whatsapp-cta"
               data-cursor="magnetic"
               onClick={() => playMicroSound('open')}
               className="w-full h-10 px-4 rounded-xl bg-brand-gradient hover:brightness-110 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all shadow-md shadow-[#F20089]/25"
             >
               <WhatsAppIcon className="w-4 h-4 shrink-0" />
-              <span>{lang === 'ar' ? 'كمّل النقاش مع إسلام على واتساب' : 'Continue with Islam on WhatsApp'}</span>
+              <span>
+                {messages.length === 0 && activeTrack === 'brand'
+                  ? isAr
+                    ? 'أرسل تأهيل براندك لإسلام على واتساب'
+                    : 'Send Your Brand Brief on WhatsApp'
+                  : messages.length === 0 && activeTrack === 'events'
+                    ? isAr
+                      ? 'أرسل تفاصيل فعاليتك على واتساب'
+                      : 'Send Your Event Brief on WhatsApp'
+                    : isAr
+                      ? 'كمّل النقاش مع إسلام على واتساب'
+                      : 'Continue with Islam on WhatsApp'}
+              </span>
             </a>
           </div>
         </motion.div>

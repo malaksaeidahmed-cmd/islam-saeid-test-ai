@@ -113,12 +113,14 @@ export const UI_COPY = {
     menuCloseAria: { ar: 'إغلاق القائمة', en: 'Close navigation menu' },
   },
   sections: {
-    hero: '01 / 06',
-    proof: '02 / 06',
-    portfolio: '03 / 06',
-    services: '04 / 06',
-    journey: '05 / 06',
-    contact: '06 / 06',
+    hero: '01 / 08',
+    proof: '02 / 08',
+    portfolio: '03 / 08',
+    services: '04 / 08',
+    journey: '05 / 08',
+    roi: '06 / 08',
+    diploma: '07 / 08',
+    contact: '08 / 08',
   },
   hero: {
     locationLine: {

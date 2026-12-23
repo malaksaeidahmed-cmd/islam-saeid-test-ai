@@ -7,6 +7,7 @@ import {
   buildWorkHash,
   LANG_STORAGE_KEY,
   parseInitialLang,
+  parseSectionIdFromHash,
   parseWorkIdFromHash,
 } from './utils/deepLink';
 import { ScrollProgressBar } from './components/ScrollProgressBar';
@@ -82,6 +83,20 @@ export default function App() {
       // Ignore history API restrictions
     }
   }, [lang]);
+
+  // Support direct deep-links to in-page sections (e.g., /?lang=ar#diploma) on initial load
+  useEffect(() => {
+    const sectionId = parseSectionIdFromHash(window.location.hash);
+    if (!sectionId) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        const top = el.getBoundingClientRect().top + window.scrollY - 76;
+        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Listen to browser hashchange / back-forward navigation for #work/<id> & ?lang=
   useEffect(() => {
@@ -190,7 +205,7 @@ export default function App() {
           />
           <JourneyEventsSection lang={lang} />
           <RoiEstimatorSection lang={lang} />
-          <DiplomaSection lang={lang} />
+          <DiplomaSection lang={lang} onToast={showToast} />
           <CredentialsAndFooter lang={lang} onDownloadMediaKit={handleOpenMediaKit} />
         </main>
 
